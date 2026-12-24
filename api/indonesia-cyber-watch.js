@@ -36,6 +36,25 @@ export default async function handler(request, response) {
 async function handleRequest(request) {
   if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
   const feed = new URL(request.url).searchParams.get('feed');
+  if (feed === 'exercise') {
+    const now = Date.now();
+    const generatedAt = new Date(now).toISOString();
+    const records = [
+      ['Jakarta', 'Banking', ['edr_execution', 'tool_audit', 'policy_denial']],
+      ['Surabaya', 'Telecom', ['forensic_review', 'approved_test']],
+      ['Medan', 'Technology', ['agent_invocation']],
+      ['Makassar', 'Healthcare', ['human_operation', 'unauthorized_access']],
+      ['Jayapura', 'Government', []],
+    ];
+    const events = records.map(([assetCity, sector, types], index) => ({
+      id: 'exercise-' + index, assetCity, sector, affectedCountry: 'ID',
+      windowStart: new Date(now - (index + 1) * 300000).toISOString(),
+      windowEnd: new Date(now - index * 300000).toISOString(),
+      failedSignIns: types.length ? 0 : 32, distinctAccounts: types.length ? 0 : 8,
+      findings: types.map(type => ({ type, reference: 'example-' + type, tool: index < 2 ? 'ARTEX' : null })),
+    }));
+    return json({ ...summarizeIdentityFeed({ generatedAt, events }, now), exercise: true });
+  }
   if (feed === 'advisories') {
     const data = await loadAdvisories();
     const available = data.sources.every(source => source.status === 'ok');

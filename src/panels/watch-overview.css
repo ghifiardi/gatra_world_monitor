@@ -1,0 +1,176 @@
+.cyber-dashboard:has(#cdTabIndonesiaWatch.cd-tab-visible) :is(.cd-metrics,.cd-header-center),
+.cd-body:has(#cdTabIndonesiaWatch.cd-tab-visible:not(.iw-chat)) .cd-sidebar { display:none }
+.cyber-dashboard:has(#cdTabIndonesiaWatch.cd-tab-visible) .cd-header-right { margin-left:auto }
+#cdTabIndonesiaWatch.cd-tab-visible {
+  display:grid;
+  grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(270px, .85fr);
+  gap:12px;
+  padding:14px 20px;
+  color:#dbe7f5;
+  --line:#243549;
+  --aqua:#45ddce;
+  --amber:#ffb454;
+}
+#cdTabIndonesiaWatch .cd-card,.iw-map,.iw-trends {
+  margin:0;
+  min-width:0;
+  border:1px solid var(--line);
+  border-radius:6px;
+  background-color:#0e1621;
+}
+.iw-toolbar,#cdTabIndonesiaWatch section[aria-label="Identity observations"] { grid-column:1/-1 }
+.iw-toolbar,.iw-controls,.iw-layers { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+#cdTabIndonesiaWatch .iw-toolbar h2 { font-size:19px; margin-right:auto; letter-spacing:-.4px }
+.iw-toolbar :is(input,select,button),.iw-controls button,.iw-layers label {
+  background:#101e2c;
+  border:1px solid #304558;
+  border-radius:4px;
+  color:#d8e6f5;
+  padding:8px 11px;
+  font:12px system-ui;
+  cursor:pointer;
+}
+.iw-toolbar input { width:226px; cursor:text }
+.iw-toolbar input::placeholder { color:#a4b5c7 }
+.iw-toolbar button:hover,.iw-controls button:hover { border-color:var(--aqua) }
+.iw-toolbar [data-watch-refresh] { color:var(--aqua) }
+.iw-map {
+  grid-column:span 2;
+  position:relative;
+  overflow:hidden;
+  min-height:clamp(320px,38vh,510px);
+  background-image:linear-gradient(#233b4f55 1px,transparent 1px),linear-gradient(90deg,#233b4f55 1px,transparent 1px),radial-gradient(ellipse,#103344,#08131f);
+  background-size:36px 36px,36px 36px,cover;
+}
+.iw-map svg { position:absolute; inset:0; width:100%; height:100%; cursor:grab }
+.iw-map svg:active { cursor:grabbing }
+.iw-map path { fill-rule:evenodd; fill:#203345; stroke:#405872; stroke-width:.7; vector-effect:non-scaling-stroke }
+.iw-map .iw-country { fill:#146b70; stroke:var(--aqua); stroke-width:1.1 }
+.iw-map text { font:600 10px monospace; letter-spacing:1px; text-anchor:middle; fill:#def9fa; stroke:#09212b; stroke-width:3; paint-order:stroke; pointer-events:none }
+.iw-caption,.iw-controls,.iw-layers { position:absolute; left:14px; top:14px }
+.iw-caption { font:11px monospace; color:#a0c6da; letter-spacing:1px; pointer-events:none }
+.iw-controls { left:auto; right:12px; flex-direction:column; gap:4px }
+.iw-controls button { width:32px; padding:5px; font-size:16px }
+.iw-layers { top:auto; bottom:12px }
+.iw-layers label { display:flex; align-items:center; gap:6px; accent-color:var(--amber) }
+.iw-layers label:last-child { accent-color:var(--aqua) }
+.iw-layers b { color:var(--amber); font:600 15px monospace }
+.iw-layers label:last-child b { color:var(--aqua) }
+.iw-trends { padding:16px; font-size:12px; line-height:1.55 }
+.iw-trends h3 { font-size:13px; margin:0 0 8px }
+.iw-bars { height:80px; display:flex; align-items:stretch; gap:3px; border-bottom:1px solid #466075; background:repeating-linear-gradient(#25394c 0 1px,transparent 1px 20px) }
+.iw-bars div { flex:1; display:flex; flex-direction:column-reverse }
+.iw-bars div:hover { background:#ffffff17 }
+.iw-bars span { background:var(--amber) }
+.iw-bars span+span { background:var(--aqua) }
+.iw-axis,.iw-note,.iw-trends small,.iw-empty { display:block; font:11px/1.6 monospace; color:#a7bdd0 }
+.iw-axis { display:flex; justify-content:space-between; margin-top:6px }
+.iw-note { padding-bottom:12px; border-bottom:1px solid var(--line); margin-bottom:10px }
+.iw-health div { margin-bottom:4px }
+.iw-health div::before { content:'●'; margin-right:7px; color:#8197ac }
+.iw-health .iw-live::before { color:var(--aqua) }
+.iw-health .iw-degraded::before { color:var(--amber) }
+.iw-trends a { color:#85cdf5 }
+#cdTabIndonesiaWatch .cd-watch-list:not([data-cti],[data-watch-observations]) { max-height:380px; overflow:auto }
+#cdTabIndonesiaWatch section[aria-label="Public advisories"] { grid-column:span 2 }
+#cdTabIndonesiaWatch:has(.iw-claims[hidden]) section[aria-label="Public advisories"],
+#cdTabIndonesiaWatch:has(section[aria-label="Public advisories"][hidden]) .iw-claims { grid-column:1/-1 }
+#cdTabIndonesiaWatch [hidden] { display:none }
+.iw-empty { padding:15px }
+@media(max-width:1024px) {
+  .iw-toolbar [data-comms] { display:none }
+  #cdTabIndonesiaWatch.cd-tab-visible { grid-template-columns:minmax(0,1fr) 270px; padding:10px }
+  #cdTabIndonesiaWatch .iw-map { grid-column:span 1 }
+  #cdTabIndonesiaWatch .cd-card { grid-column:1/-1 }
+}
+@media(max-width:740px) {
+  #cdTabIndonesiaWatch.cd-tab-visible { grid-template-columns:minmax(0,1fr) }
+  .iw-toolbar h2 { width:100% }
+  .iw-toolbar input { width:100% }
+  .iw-map { min-height:245px }
+  .iw-caption { font-size:9px }
+  .iw-layers label { padding:5px }
+  .cyber-dashboard:has(#cdTabIndonesiaWatch.cd-tab-visible) :is(.cd-brand-sub,.cd-brand-sep,.cd-nav-btn[data-cdnav="map"],.cd-brand-icon) { display:none }
+  .cyber-dashboard:has(#cdTabIndonesiaWatch.cd-tab-visible) .cd-header { padding:0 8px; gap:3px }
+}
+
+#cdTabIndonesiaWatch { --aqua:#43e9ce; --amber:#ffae51 }
+.iw-map .iw-country { fill:url(#iw-land); stroke:#54e6d6; stroke-width:.85; filter:drop-shadow(0 0 3px #18bba877) }
+.iw-map .iw-texture { fill:url(#iw-dots); stroke:none }
+.iw-map .iw-routes path { fill:none; stroke:#a593ff; stroke-width:1.55; stroke-dasharray:6 5; opacity:.88; pointer-events:stroke; animation:iw-route 30s linear infinite }
+.iw-map .iw-routes path:hover { stroke:#e4dcff; stroke-width:3 }
+@keyframes iw-route { to { stroke-dashoffset:-110 } }
+.iw-map .iw-water { fill:#6694b8; font-style:italic; letter-spacing:2.5px }
+.iw-map .iw-region { fill:#a0c9d2; letter-spacing:1.8px }
+.iw-places g { cursor:zoom-in }
+.iw-places circle { fill:#fff; stroke:#5ac7ff; stroke-width:1.6; filter:drop-shadow(0 0 5px #26aaff) }
+.iw-places .iw-halo { fill:#48baff38; stroke:#5ac7ff90; stroke-width:1 }
+.iw-places g:is(:focus,:hover) .iw-halo { stroke:white; fill:#00bcff99 }
+.iw-map .iw-places text { fill:white; font:600 12px system-ui; letter-spacing:0; stroke:#051427; stroke-width:4; pointer-events:auto }
+.iw-caption i { display:inline-block; width:18px; height:12px; vertical-align:middle; background:linear-gradient(#f44854 50%,white 50%); border-radius:2px; margin-right:5px }
+.iw-geography { position:absolute; top:12px; right:58px; display:flex; gap:6px }
+.iw-geography button { color:#96d8ff; background:#091627eb; border:1px solid #375470; font:12px system-ui; border-radius:5px; padding:6px 9px; cursor:pointer }
+.iw-geography [data-cables] { color:#c3b2ff }
+.iw-geography [aria-pressed=false] { color:#8694a4; border-color:#253346 }
+.iw-summary { display:flex; align-items:center; gap:18px; margin-bottom:14px; border-bottom:1px solid var(--line); padding-bottom:14px }
+.iw-summary h3 { margin:0 0 3px }
+.iw-donut,.iw-donut strong { border-radius:50%; display:grid; place-items:center }
+.iw-donut { width:78px; height:78px; box-shadow:0 0 24px #16e5e119 }
+.iw-donut strong { width:64px; height:64px; background:#0e1621; font:600 26px system-ui }
+.iw-totals span { display:block; color:var(--amber); font:12px/1.6 monospace }
+.iw-totals span+span { color:var(--aqua) }
+.iw-bars span { background:linear-gradient(#ffbd6d,#ce7729); border-radius:2px 2px 0 0 }
+.iw-bars span+span { background:linear-gradient(#64f9db,#139695) }
+#cdTabIndonesiaWatch .cd-card-header { background:linear-gradient(100deg,#10363890,transparent); border-left:3px solid var(--aqua) }
+#cdTabIndonesiaWatch .iw-claims .cd-card-header { background:linear-gradient(100deg,#51311b90,transparent); border-color:var(--amber) }
+#cdTabIndonesiaWatch .cd-watch-list > li { padding-left:36px; position:relative }
+#cdTabIndonesiaWatch .cd-watch-list > li::before { content:'◆'; position:absolute; left:15px; top:12px; color:var(--aqua); font-size:10px }
+#cdTabIndonesiaWatch .iw-claims li::before { color:var(--amber) }
+#cdTabIndonesiaWatch .cd-watch-list > li:hover { background:#20334a77 }
+@media(max-width:1050px) {
+  .iw-geography { top:39px; left:12px; right:auto }
+  .iw-map .iw-places text { font-size:15px }
+}
+@media(max-width:740px) {
+  .iw-geography { top:31px }
+  .iw-geography button { font-size:10px; padding:3px 6px }
+  .iw-map .iw-places text { font-size:20px }
+  .iw-map .iw-region,.iw-map .iw-water { display:none }
+  .iw-map svg { top:6px }
+}
+@media(prefers-reduced-motion:reduce) {
+  .iw-map .iw-routes path { animation:none }
+}
+
+#cdTabIndonesiaWatch .ai-watch { grid-column:1/-1; border-color:#493e6e }
+#cdTabIndonesiaWatch .ai-watch .cd-card-header { flex-wrap:wrap; border-color:#ae93ff; background:linear-gradient(100deg,#352659,transparent) }
+.ai-state { margin-right:auto; color:#c6baf4; font:12px monospace }
+.ai-watch button { cursor:pointer; padding:6px 11px; border-radius:5px; background:#151d32; border:1px solid #384466; color:#dae3ff; font-size:12px }
+.ai-watch button:disabled { opacity:.7; cursor:default }
+.ai-watch button:hover:not(:disabled),.ai-watch [aria-pressed=true],.ai-watch [data-exercise] { border-color:#ae93ff; background:#372957 }
+.ai-filters { display:flex; flex-wrap:wrap; gap:7px; padding:12px 16px 4px }
+.ai-watch details,.ai-findings { padding:8px 16px; color:#b4c8df; font-size:13px; line-height:1.55 }
+.ai-watch summary { cursor:pointer; color:#d5c9ff }
+.ai-watch a { color:#88d7ff }
+.ai-findings { max-height:220px; overflow:auto }
+.ai-findings details { border-bottom:1px solid var(--line); padding:7px 0 }
+.iw-mode { position:absolute; bottom:14px; right:14px; font:600 11px monospace; color:#ffcc77; background:#0b1524de; border-radius:4px }
+.iw-exercise .iw-mode::before,.iw-stale .iw-mode::before { display:block; padding:7px; content:'SIMULATION · SYNTHETIC EVENTS' }
+.iw-stale .iw-mode::before { content:'STALE TELEMETRY' }
+.iw-exercise .ai-state,.iw-stale .ai-state { color:#ffcc77 }
+.iw-places [data-level=danger] { --event:#ff596f }
+.iw-places [data-level=approved] { --event:#33f1a2 }
+.iw-places [data-level=denied] { --event:#ffb044 }
+.iw-places [data-level=review] { --event:#c292ff }
+.iw-places [data-level]:not([data-level=""]) circle { stroke:var(--event); filter:drop-shadow(0 0 5px var(--event)) }
+.iw-places [data-level]:not([data-level=""]) .iw-halo { fill:var(--event); fill-opacity:.4; stroke-width:2 }
+.iw-map .iw-places .iw-count { fill:var(--event); font-weight:800 }
+@media(max-width:740px) {
+  .iw-mode { bottom:47px; right:6px; font-size:9px }
+  .ai-state { width:100% }
+}
+.ai-key { display:flex; flex-wrap:wrap; gap:14px; padding:8px 16px 0; font-size:12px }
+.ai-key span::before { content:'●'; color:#ff596f; margin-right:5px }
+.ai-key span:nth-child(2)::before { color:#ffb044 }
+.ai-key span:nth-child(3)::before { color:#c292ff }
+.ai-key span:nth-child(4)::before { color:#33f1a2 }

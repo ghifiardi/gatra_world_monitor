@@ -38,6 +38,7 @@ export class IndonesiaIntelligence {
         radar.textContent = cloudflare.status === 'unconfigured' ? 'Radar API token required' : 'Radar unavailable';
       }
       this.claims = claims.status === 'live' ? claims.data : [];
+      status.dataset.health = JSON.stringify([{ name: 'Ransomware.live', state: claims.status }]);
       status.textContent = claims.status === 'live'
         ? `Ransomware.live · ${this.claims.length} latest unverified claims · retrieved ${timestamp(claims.fetchedAt)}`
         : 'Ransomware.live unavailable';
@@ -45,11 +46,12 @@ export class IndonesiaIntelligence {
         const name = escapeHtml(row.organization);
         const link = /^https:\/\/www\.ransomware\.live\/id\/[\w+=-]+$/.test(row.url)
           ? `<a href="${escapeHtml(row.url)}" target="_blank" rel="noopener noreferrer">${name}</a>` : name;
-        return `<li>${link}<small>Claimed by ${escapeHtml(row.group || 'unknown group')} · discovered ${escapeHtml(row.discovered)}</small></li>`;
+        return `<li data-date="${escapeHtml(row.discovered)}">${link}<small>Claimed by ${escapeHtml(row.group || 'unknown group')} · discovered ${escapeHtml(row.discovered)}</small></li>`;
       }).join('');
     } catch {
       this.claims = [];
       list.replaceChildren();
+      status.dataset.health = JSON.stringify([{ name: 'Ransomware.live', state: 'unavailable' }]);
       status.textContent = 'Ransomware.live unavailable';
       radar.textContent = 'Radar unavailable';
     } finally {

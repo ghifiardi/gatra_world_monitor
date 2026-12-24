@@ -1,9 +1,6 @@
-const DAY = 86_400_000;
-const REVIEW_TYPES = {
-  agent_invocation: { activity: 'AI agent', detail: 'Verified agent invocation linked by workload identity and trace.' },
-  human_operation: { activity: 'Human-operated', detail: 'Human operation corroborated in incident review.' },
-};
+import { assessActivity } from './_watch-activity.js';
 
+const DAY = 86_400_000;
 const opaqueId = value => typeof value === 'string' && /^[a-z0-9_-]{1,64}$/i.test(value);
 export const extractCves = value => [...new Set((value.match(/\bCVE-\d{4}-\d{4,19}\b/gi) ?? [])
   .map(cve => cve.toUpperCase()))].slice(0, 20);
@@ -36,12 +33,11 @@ export function summarizeIdentityFeed(data, now = Date.now()) {
         detail: `${failedSignIns} failed sign-ins across ${distinctAccounts} accounts within five minutes, grouped by source.`,
       });
     }
-    for (const finding of Array.isArray(event.findings) ? event.findings.slice(0, 10) : []) {
-      if (!finding || !Object.hasOwn(REVIEW_TYPES, finding.type) || !opaqueId(finding.reference)) continue;
-      evidence.push({ ...REVIEW_TYPES[finding.type], reference: finding.reference });
-    }
+    const { observations: findings, ...assessment } = assessActivity(event, evidence.length > 0);
+    evidence.push(...findings);
     observations.push({
       id,
+      ...assessment,
       observedAt: new Date(end).toISOString(),
       failedSignIns,
       distinctAccounts,
