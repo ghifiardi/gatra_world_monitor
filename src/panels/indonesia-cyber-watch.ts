@@ -1,3 +1,4 @@
+import { IndonesiaIntelligence } from './indonesia-intelligence';
 import { bssnUrl, parseBssn, readFeedText } from '../../lib/indonesia-advisories.js';
 import { isDesktopRuntime } from '@/services/runtime';
 import { escapeHtml } from '@/utils/sanitize';
@@ -66,6 +67,7 @@ async function refreshBssnInBrowser(data: AdvisoryFeed): Promise<void> {
 }
 
 export class IndonesiaCyberWatch {
+  private readonly intelligence: IndonesiaIntelligence;
   private advisories: Advisory[] = [];
   private identity: IdentityFeed | null = null;
   private credential = '';
@@ -79,24 +81,34 @@ export class IndonesiaCyberWatch {
 
   constructor(root: HTMLElement) {
     root.innerHTML = `
-      <section class="cd-card" aria-label="Public advisories">
+      <section class="cd-card" aria-label="Indonesia Cyber Watch v2">
         <div class="cd-card-header cd-watch-header">
-          <h2 class="cd-card-title">Public advisories</h2>
+          <h2 class="cd-card-title">Indonesia Cyber Watch v2</h2>
           <button type="button" class="cd-nav-btn" data-watch-refresh>Refresh</button>
         </div>
+        <ul class="cd-watch-list"><li><a href="https://radar.cloudflare.com/security/application-layer/id" target="_blank" rel="noopener noreferrer">Cloudflare Radar · Indonesia</a>
+          <small data-radar>Checking country trends…</small></li></ul>
+        <p class="cd-watch-status" data-claims-status>Checking ransomware claims…</p>
+        <ul class="cd-watch-list" data-claims style="max-height:260px;overflow:auto"></ul>
+      </section>
+      <section class="cd-card" aria-label="Public advisories">
+        <div class="cd-card-header"><h2 class="cd-card-title">Public advisories</h2></div>
         <p class="cd-watch-status" role="status" data-watch-advisory-status>Waiting to load advisories.</p>
-        <ul class="cd-watch-list" data-watch-advisories></ul>
+        <ul class="cd-watch-list" data-watch-advisories style="max-height:300px;overflow:auto"></ul>
       </section>
       <section class="cd-card" aria-label="Identity observations">
-        <div class="cd-card-header"><h2 class="cd-card-title">Identity observations</h2></div>
+        <div class="cd-card-header"><h2 class="cd-card-title">OpenCTI targets and identity observations</h2></div>
         <form class="cd-watch-form">
           <label>Analyst access token <input type="password" required maxlength="505" autocomplete="off"></label>
           <button class="cd-nav-btn" type="submit">Connect</button>
           <button class="cd-nav-btn" type="button" data-watch-disconnect hidden>Disconnect</button>
         </form>
+        <p class="cd-watch-status" data-cti-status>Connect to check OpenCTI for Indonesian organizations targeted by campaigns, actors or malware.</p>
+        <ul class="cd-watch-list" data-cti></ul>
         <p class="cd-watch-status" role="status" data-watch-identity-status>Connect an authorized identity feed to see observations from the past 24 hours.</p>
         <ul class="cd-watch-list" data-watch-observations></ul>
       </section>`;
+    this.intelligence = new IndonesiaIntelligence(root);
     this.advisoryStatus = root.querySelector<HTMLElement>('[data-watch-advisory-status]')!;
     this.advisoryList = root.querySelector<HTMLElement>('[data-watch-advisories]')!;
     this.identityStatus = root.querySelector<HTMLElement>('[data-watch-identity-status]')!;
@@ -122,9 +134,11 @@ export class IndonesiaCyberWatch {
       input.disabled = true;
       connect.disabled = true;
       disconnect.hidden = false;
+      void this.intelligence.connect(this.credential);
       void this.refreshIdentity();
     });
     disconnect.addEventListener('click', () => {
+      this.intelligence.disconnect();
       this.identityRequest?.abort();
       this.identityRequest = null;
       this.credential = '';
@@ -140,7 +154,11 @@ export class IndonesiaCyberWatch {
 
   public refresh(force = false): void {
     if (isDesktopRuntime()) return;
-    if (force || Date.now() - this.lastAdvisoryCheck >= 300_000) void this.refreshAdvisories();
+    if (force || Date.now() - this.lastAdvisoryCheck >= 300_000) {
+      void this.intelligence.refresh();
+      if (this.credential) void this.intelligence.connect(this.credential);
+      void this.refreshAdvisories();
+    }
     if (this.credential) void this.refreshIdentity();
   }
 
@@ -189,7 +207,10 @@ export class IndonesiaCyberWatch {
       if (this.identityRequest !== controller) return;
       if (!response.ok) {
         this.identity = null;
-        if (response.status === 401) this.credential = '';
+        if (response.status === 401) {
+          this.credential = '';
+          this.intelligence.disconnect();
+        }
         this.identityStatus.textContent = response.status === 401
           ? 'Access denied. Disconnect and enter a valid analyst token.'
           : response.status === 503 ? 'The server has no identity feed configured.' : 'Identity feed unavailable.';
