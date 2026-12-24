@@ -1,58 +1,9 @@
 import snapshots from './_indonesia-snapshot.js';
 import { extractCves } from './_indonesia-identity.js';
 
-const BSSN = 'https://idsirtii.bssn.go.id';
+import { bssnUrl, parseBssn, readFeedText, plainText } from '../lib/indonesia-advisories.js';
+export { parseBssn, readFeedText };
 const KEMHAN = 'https://csirt.kemhan.go.id';
-const ENTITIES = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ' };
-
-function plainText(value) {
-  if (typeof value !== 'string') return '';
-  return value.replace(/<[^>]*>/g, ' ').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, name) => {
-    if (!name.startsWith('#')) return ENTITIES[name] ?? entity;
-    const hexadecimal = name[1].toLowerCase() === 'x';
-    const code = Number.parseInt(name.slice(hexadecimal ? 2 : 1), hexadecimal ? 16 : 10);
-    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
-  }).replace(/\s+/g, ' ').trim();
-}
-
-export async function readFeedText(response) {
-  if (!response.body) throw new Error('Missing feed body');
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let length = 0;
-  let text = '';
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return text + decoder.decode();
-      length += value.byteLength;
-      if (length > 512_000) throw new Error('Feed too large');
-      text += decoder.decode(value, { stream: true });
-    }
-  } finally {
-    await reader.cancel();
-  }
-}
-
-export function parseBssn(data) {
-  if (!Array.isArray(data?.data)) throw new Error('Invalid BSSN advisory format');
-  const rows = data.data.flatMap(item => {
-    const title = plainText(item?.title).slice(0, 300);
-    if (!title || typeof item?.slug !== 'string' || !/^[a-z0-9-]{1,250}$/.test(item.slug)) return [];
-    // The publisher gives local Jakarta wall-clock timestamps without an offset.
-    const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(item.dateRaw)
-      ? Date.parse(`${item.dateRaw}+07:00`) : NaN;
-    return [{
-      title,
-      url: `${BSSN}/publications/advisories/${item.slug}`,
-      publishedAt: Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null,
-      cves: extractCves(`${title} ${plainText(item.excerpt)}`),
-    }];
-  });
-  if (data.data.length && !rows.length) throw new Error('No valid BSSN advisories');
-  return rows;
-}
-
 export function parseKemhan(html) {
   const rows = [...html.matchAll(/<article class="advisory-item"[^>]*>[\s\S]*?<h3><a href="https:\/\/csirt\.kemhan\.go\.id(\/portal\/berita\/\d+)">([^<]+)<\/a><\/h3>/g)]
     .map(([, path, headline]) => {
@@ -64,7 +15,7 @@ export function parseKemhan(html) {
 }
 
 const SOURCES = [
-  { source: 'BSSN / Id-SIRTII', url: `${BSSN}/api/posts?per_page=12&page=1&category=security-advisories`, parse: text => parseBssn(JSON.parse(text)) },
+  { source: 'BSSN / Id-SIRTII', url: bssnUrl, parse: text => parseBssn(JSON.parse(text)) },
   { source: 'Kemhan CSIRT', url: KEMHAN + '/', parse: parseKemhan },
 ];
 
