@@ -67,3 +67,24 @@ Set these secrets on the server in the intended Vercel environment and redeploy 
 - `CLOUDFLARE_RADAR_TOKEN` grants Radar read access. The existing `CLOUDFLARE_API_TOKEN` is also supported. The [Radar target ranking](https://developers.cloudflare.com/api/radar/attacks/layer7/top/locations/methods/target/) shows Indonesia’s seven-day share of observed mitigated HTTP attacks using the billing country of the targeted zone where available. An absent ranking gives no estimate. This metric describes country trends.
 - `OPENCTI_TAXII_OBJECTS_URL` points to the full HTTPS objects endpoint of an analyst-approved OpenCTI TAXII 2.1 collection. Set `OPENCTI_TOKEN` to its read-only bearer token. Use the analyst token described above to access results independently of the identity exporter. All holders of that analyst token can read the displayed collection metadata.
 - Include STIX organizations, locations with country ID, campaigns, intrusion sets, malware or threat actors, and their located-at and targets relationships. Include dependencies in the collection. The reader accepts up to five pages of 3 MB each and rejects incomplete pagination. It shows at most 30 active targeting relationships ordered by modification time. The dashboard highlights exact organization name matches after case and whitespace normalization. Verify names and relationships in OpenCTI before escalating. A match alone cannot establish compromise.
+
+## V3 AI Threat Observatory
+
+The map uses simplified Natural Earth geography and schematic World Monitor cable routes. Blue cities are navigation points. Colored markers count the filtered observations by protected asset city. Click a city to inspect its records, or reset the map to clear the city filter. The public date and search filters apply to public feeds. Private telemetry uses the latest 30 observations within 24 hours. Categories can overlap. The simulation uses an isolated synthetic response and requires no credentials.
+
+Extend an authorized identity snapshot event with an inventory-derived `assetCity`, an optional `sector`, and structured findings tied to the same execution. Supported cities are Medan, Jakarta, Surabaya, Balikpapan, Makassar, Manado, Ambon, Jayapura and Batam. Other locations remain in the national list. Supported sectors are Banking, Government, Telecom, Healthcare, Energy and Technology. For a tool-only event supply zero for both sign-in counts.
+
+```json
+{
+  "assetCity": "Jakarta",
+  "sector": "Technology",
+  "findings": [
+    { "type": "edr_execution", "tool": "ARTEX", "reference": "example-edr" },
+    { "type": "tool_audit", "tool": "ARTEX", "reference": "example-audit" }
+  ]
+}
+```
+
+Populate tool names from validated endpoint records, tool audit logs, or authenticated agent traces. Keep source records in the SIEM. One ARTEX finding gives suspected use. Two distinct record types and references give probable use. Reserve `forensic_review` with tool ARTEX for analyst-confirmed execution. The dashboard trusts the exporter to validate these records. Generic automation and request headers cannot establish ARTEX use. See [CERT-EU’s global advisory](https://cert.europa.eu/blog/from-penetration-testing-to-cyber-threat-beware-of-artex).
+
+Disposition uses the highest-priority reviewed evidence in order of unauthorized access (`unauthorized_access`, red), policy denial (`policy_denial`, orange), approved scope (`approved_test`, green), then needs review (purple). City colors prioritize unauthorized access, denial and pending review over approved tests. Use opaque evidence references only.

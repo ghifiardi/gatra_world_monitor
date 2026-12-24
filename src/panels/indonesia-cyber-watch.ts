@@ -1,3 +1,5 @@
+import { AiObservatory, observatory, type Activity } from './ai-observatory';
+import { initOverview, overview } from './watch-overview';
 import { IndonesiaIntelligence } from './indonesia-intelligence';
 import { bssnUrl, parseBssn, readFeedText } from '../../lib/indonesia-advisories.js';
 import { isDesktopRuntime } from '@/services/runtime';
@@ -17,7 +19,7 @@ interface AdvisoryFeed {
   advisories: Advisory[];
 }
 
-interface Observation {
+interface Observation extends Activity {
   id: string;
   observedAt: string;
   failedSignIns: number;
@@ -67,6 +69,7 @@ async function refreshBssnInBrowser(data: AdvisoryFeed): Promise<void> {
 }
 
 export class IndonesiaCyberWatch {
+  private readonly observatory: AiObservatory;
   private readonly intelligence: IndonesiaIntelligence;
   private advisories: Advisory[] = [];
   private identity: IdentityFeed | null = null;
@@ -81,20 +84,17 @@ export class IndonesiaCyberWatch {
 
   constructor(root: HTMLElement) {
     root.innerHTML = `
-      <section class="cd-card" aria-label="Indonesia Cyber Watch v2">
-        <div class="cd-card-header cd-watch-header">
-          <h2 class="cd-card-title">Indonesia Cyber Watch v2</h2>
-          <button type="button" class="cd-nav-btn" data-watch-refresh>Refresh</button>
-        </div>
-        <ul class="cd-watch-list"><li><a href="https://radar.cloudflare.com/security/application-layer/id" target="_blank" rel="noopener noreferrer">Cloudflare Radar · Indonesia</a>
-          <small data-radar>Checking country trends…</small></li></ul>
+      ${overview}
+      ${observatory}
+      <section class="cd-card iw-claims" aria-label="Ransomware claims">
+        <div class="cd-card-header"><h2 class="cd-card-title">Ransomware claims</h2></div>
         <p class="cd-watch-status" data-claims-status>Checking ransomware claims…</p>
-        <ul class="cd-watch-list" data-claims style="max-height:260px;overflow:auto"></ul>
+        <ul class="cd-watch-list" data-claims ></ul><p hidden class="iw-empty">No matching claims in this feed.</p>
       </section>
       <section class="cd-card" aria-label="Public advisories">
         <div class="cd-card-header"><h2 class="cd-card-title">Public advisories</h2></div>
         <p class="cd-watch-status" role="status" data-watch-advisory-status>Waiting to load advisories.</p>
-        <ul class="cd-watch-list" data-watch-advisories style="max-height:300px;overflow:auto"></ul>
+        <ul class="cd-watch-list" data-watch-advisories ></ul><p hidden class="iw-empty">No matching dated advisories.</p>
       </section>
       <section class="cd-card" aria-label="Identity observations">
         <div class="cd-card-header"><h2 class="cd-card-title">OpenCTI targets and identity observations</h2></div>
@@ -108,6 +108,8 @@ export class IndonesiaCyberWatch {
         <p class="cd-watch-status" role="status" data-watch-identity-status>Connect an authorized identity feed to see observations from the past 24 hours.</p>
         <ul class="cd-watch-list" data-watch-observations></ul>
       </section>`;
+    this.observatory = new AiObservatory(root);
+    initOverview(root);
     this.intelligence = new IndonesiaIntelligence(root);
     this.advisoryStatus = root.querySelector<HTMLElement>('[data-watch-advisory-status]')!;
     this.advisoryList = root.querySelector<HTMLElement>('[data-watch-advisories]')!;
@@ -143,6 +145,7 @@ export class IndonesiaCyberWatch {
       this.identityRequest = null;
       this.credential = '';
       this.identity = null;
+      this.observatory.update(null);
       this.renderIdentity();
       this.identityStatus.textContent = 'Identity feed disconnected.';
       input.disabled = false;
@@ -173,16 +176,20 @@ export class IndonesiaCyberWatch {
       if (!Array.isArray(data.sources) || !Array.isArray(data.advisories)) throw new Error('Invalid advisory response');
       await refreshBssnInBrowser(data);
       this.advisories = data.advisories;
+      this.advisoryStatus.dataset.health = JSON.stringify(data.sources.map(source => ({
+        name: source.source, state: source.capturedAt ? 'snapshot' : source.status === 'ok' ? 'live' : 'unavailable',
+      })));
       const statuses = data.sources.map(source => `${source.source} ${source.capturedAt ? 'offline · snapshot ' + time(source.capturedAt) : source.fetchedAt ? 'live · ' + time(source.fetchedAt) : 'available'}`).join(' · ');
       this.advisoryStatus.textContent = `${statuses}. ${this.advisories.length} advisories. Public advisories provide context for triage.`;
       this.advisoryList.innerHTML = this.advisories.map(advisory => `
-        <li>${advisoryLink(advisory)}
+        <li data-date="${advisory.publishedAt ? new Date(Date.parse(advisory.publishedAt) + 7 * 3600000).toISOString().slice(0,10) : ''}">${advisoryLink(advisory)}
           <small>${escapeHtml(advisory.source)}${advisory.capturedAt ? ' (snapshot)' : ''} · ${advisory.publishedAt ? time(advisory.publishedAt) : 'Publication date unavailable'}
             ${advisory.cves.length ? ' · ' + escapeHtml(advisory.cves.join(', ')) : ''}
           </small>
         </li>`).join('');
     } catch {
       this.advisories = [];
+      this.advisoryStatus.dataset.health = JSON.stringify([{ name: 'Advisories', state: 'unavailable' }]);
       this.advisoryList.replaceChildren();
       this.advisoryStatus.textContent = 'Public advisories are temporarily unavailable.';
     } finally {
@@ -229,6 +236,7 @@ export class IndonesiaCyberWatch {
       clearTimeout(timeout);
       if (this.identityRequest === controller) {
         this.identityRequest = null;
+        this.observatory.update(this.identity);
         this.renderIdentity();
       }
     }

@@ -121,3 +121,30 @@ test('Node adapter returns timestamped live listings and only caches complete re
   assert.equal(headers.get('cache-control'), 'no-store');
   assert.ok(data.sources.find(item => item.source === 'Kemhan CSIRT').capturedAt);
 });
+
+test('ARTEX confidence requires specific corroboration, independent from intent', () => {
+  const assess = (findings, assetCity = 'Jakarta') => summarizeIdentityFeed({
+    generatedAt: new Date(now).toISOString(), events: [{ ...event, assetCity, findings }],
+  }, now).observations[0];
+  const execution = { type: 'edr_execution', tool: 'ARTEX', reference: 'endpoint-1' };
+  const audit = { type: 'tool_audit', tool: 'ARTEX', reference: 'audit-2' };
+  assert.equal(assess([]).artex, null);
+  assert.equal(assess([{ ...execution, tool: 'Other' }]).artex, null);
+  assert.equal(assess([execution]).artex, 'Suspected');
+  assert.equal(assess([execution, { ...audit, reference: execution.reference }]).artex, 'Suspected');
+  assert.equal(assess([execution, audit]).artex, 'Probable');
+  const verified = assess([{ ...audit, type: 'forensic_review' }, { type: 'approved_test', reference: 'scope-1' }], 'unknown');
+  assert.equal(verified.artex, 'Confirmed');
+  assert.equal(verified.disposition, 'Approved test');
+  assert.equal(verified.city, null);
+  assert.equal(assess([{ type: 'policy_denial', tool: 'ARTEX', reference: 'test' }]).artex, null);
+});
+
+test('synthetic observations use a distinct route and carry a simulation flag', async () => {
+  const response = await handler(new Request('https://example.test/api/indonesia-cyber-watch?feed=exercise'));
+  const data = await response.json();
+  assert.equal(data.exercise, true);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.ok(data.observations.every(row => row.id.startsWith('exercise-')));
+  assert.ok(data.observations.some(row => row.artex === 'Probable'));
+});
