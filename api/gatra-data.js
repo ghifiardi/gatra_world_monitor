@@ -629,10 +629,22 @@ function buildSnapshot(alerts, realTaaAnalyses, realCraActions) {
   };
 }
 
+// ── Auth helper ────────────────────────────────────────────────────
+
+async function tokenMatches(header, secret) {
+  if (!header?.startsWith('Bearer ') || header.length > 512) return false;
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'],
+  );
+  const expected = await crypto.subtle.sign('HMAC', key, encoder.encode(secret));
+  return crypto.subtle.verify('HMAC', key, expected, encoder.encode(header.slice(7)));
+}
+
 // ── Main handler ───────────────────────────────────────────────────
 
 export default async function handler(req) {
-  const cors = getCorsHeaders(req);
+  const cors = { ...getCorsHeaders(req), 'Cache-Control': 'no-store' };
 
   // CORS preflight
   if (req.method === 'OPTIONS') {
@@ -643,6 +655,20 @@ export default async function handler(req) {
     return new Response(JSON.stringify({ error: 'Origin not allowed' }), {
       status: 403, headers: { ...cors, 'Content-Type': 'application/json' },
     });
+  }
+
+  const accessToken = process.env.INDONESIA_WATCH_ACCESS_TOKEN;
+  if (!accessToken || accessToken.length < 32) {
+    return new Response(
+      JSON.stringify({ error: 'Analyst access is not configured' }),
+      { status: 503, headers: { ...cors, 'Content-Type': 'application/json' } },
+    );
+  }
+  if (!await tokenMatches(req.headers.get('Authorization'), accessToken)) {
+    return new Response(
+      JSON.stringify({ error: 'Analyst access token required' }),
+      { status: 401, headers: { ...cors, 'Content-Type': 'application/json' } },
+    );
   }
 
   const saKeyJson = process.env.GOOGLE_SERVICE_ACCOUNT_KEY;
@@ -968,13 +994,13 @@ export default async function handler(req) {
       headers: {
         ...cors,
         'Content-Type': 'application/json',
-        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=60',
+        'Cache-Control': 'no-store',
       },
     });
   } catch (err) {
     console.error('[gatra-data] BigQuery error:', err);
     return new Response(
-      JSON.stringify({ error: String(err), source: 'api_error' }),
+      JSON.stringify({ error: 'Upstream data error', source: 'api_error' }),
       { status: 500, headers: { ...cors, 'Content-Type': 'application/json' } },
     );
   }
