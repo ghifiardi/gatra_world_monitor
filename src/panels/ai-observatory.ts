@@ -20,7 +20,7 @@ export const observatory = `
       <button type="button" data-exercise>Run simulation</button>
       <button type="button" data-access>Connect feed</button>
     </div>
-    <div class="iw-health" hidden></div>
+    <div class="iw-siem-health" hidden></div>
     <div class="ai-filters" aria-label="Filter observations"></div>
     <div class="ai-key" hidden><span>Unauthorized access</span><span>Policy denial</span><span>Needs review</span><span>Approved test</span></div>
     <div class="ai-findings"></div>
@@ -117,7 +117,7 @@ export class AiObservatory {
     this.simulate.textContent = this.exercise ? 'End simulation' : 'Run simulation';
     this.panel.querySelector('.ai-state')!.textContent = this.exercise ? 'SIMULATION · Synthetic events' :
       feed ? `${feed.stale ? 'Stale' : 'Snapshot'} · ${date(feed.generatedAt)} · Latest ${rows.length} in 24h` : 'Telemetry disconnected';
-    const health = this.panel.querySelector<HTMLElement>('.iw-health')!;
+    const health = this.panel.querySelector<HTMLElement>('.iw-siem-health')!;
     health.replaceChildren();
     health.hidden = feed?.source !== 'BigQuery';
     if (feed?.source === 'BigQuery') {
