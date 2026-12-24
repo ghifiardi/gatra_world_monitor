@@ -1,25 +1,31 @@
 import { getAccessToken } from './_gatra-auth.js';
 import { summarizeIdentityFeed } from './_indonesia-identity.js';
 
-const project = 'gatra-prd-c335';
 const base = 'https://bigquery.googleapis.com/bigquery/v2/projects/';
-const table = base + project + '/datasets/gatra_database/tables/siem_events';
-
-// Production has both network event objects and arrays of SIEM records.
-// Only emit derived evidence and opaque references from the query.
+// Only consume normalized Chronicle events from the configured tenant.
+// Require both clocks so delayed replays cannot restore the live indicator.
 export const watchSql = `
 WITH expanded AS (
-  SELECT e, alarmId, seq,
-    SAFE_CAST(COALESCE(JSON_VALUE(e.logDate), JSON_VALUE(e.timestamp)) AS TIMESTAMP) AS observed
-  FROM \`gatra-prd-c335.gatra_database.siem_events\`,
-    UNNEST(IF(JSON_TYPE(events) = 'array', JSON_QUERY_ARRAY(events), [events])) e WITH OFFSET seq
+  SELECT raw_event AS e, alarm_id AS alarmId, ingestion_time AS received,
+    COALESCE(event_ts, SAFE_CAST(JSON_VALUE(raw_event.timestamp) AS TIMESTAMP),
+      SAFE_CAST(JSON_VALUE(raw_event.metadata.eventTimestamp) AS TIMESTAMP)) AS observed
+  FROM \`gatra-prd-c335.gatra_database.siem_events_v2\`
+  WHERE tenant_id = @tenant AND LOWER(source) = 'chronicle'
+    AND ingestion_time BETWEEN TIMESTAMP_SUB(@asof, INTERVAL 24 HOUR) AND @asof
+    AND JSON_TYPE(raw_event) = 'object'
+    AND LOWER(COALESCE(JSON_VALUE(raw_event.synthetic),'false')) = 'false'
+    AND LOWER(COALESCE(JSON_VALUE(raw_event.exercise),'false')) = 'false'
+    AND NOT STARTS_WITH(LOWER(alarm_id),'icw-canary-')
+    AND NOT REGEXP_CONTAINS(LOWER(COALESCE(event_type,'')),r'(^|[_ -])(test|synthetic|simulation|exercise)([_ -]|$)')
+    AND NOT EXISTS (SELECT 1 FROM UNNEST(JSON_QUERY_ARRAY(raw_event.findings)) f
+      WHERE JSON_VALUE(f.type)='approved_test')
 ), recent AS (
   SELECT *,
     UPPER(COALESCE(JSON_VALUE(e.affectedCountry), JSON_VALUE(e.impactedLocation.countryCode))) IN ('ID','IDN') AS in_id,
-    TO_HEX(SHA256(CONCAT(alarmId, ':', CAST(seq AS STRING), ':', CAST(observed AS STRING)))) AS ref
+    TO_HEX(SHA256(CONCAT(alarmId, ':', CAST(observed AS STRING)))) AS ref
   FROM expanded WHERE observed BETWEEN TIMESTAMP_SUB(@asof, INTERVAL 24 HOUR) AND @asof
 ), assessed AS (
-  SELECT observed, in_id, ref,
+  SELECT observed, received, in_id, ref,
     COALESCE(JSON_VALUE(e.assetCity), JSON_VALUE(e.impactedLocation.name)) AS city,
     JSON_VALUE(e.sector) AS sector,
     ARRAY_CONCAT(
@@ -36,7 +42,8 @@ WITH expanded AS (
     ) AS findings
   FROM recent
 )
-SELECT TO_JSON_STRING(STRUCT(MAX(observed) AS latest, COUNTIF(in_id) AS scoped,
+SELECT TO_JSON_STRING(STRUCT(MAX(observed) AS latest, MAX(received) AS received, COUNT(*) AS total,
+  COUNTIF(LEAST(received, observed) >= TIMESTAMP_SUB(@asof, INTERVAL 15 MINUTE)) AS fresh, COUNTIF(in_id) AS scoped,
   ARRAY_AGG(IF(in_id AND ref IS NOT NULL AND EXISTS(
     SELECT 1 FROM UNNEST(findings) f WHERE f.type='agent_invocation'
     OR (f.tool='ARTEX' AND f.type IN ('tool_audit','edr_execution','forensic_review'))),
@@ -48,6 +55,9 @@ export function watchSnapshot(result, now = Date.now()) {
   if (!Number.isSafeInteger(result.scoped) || result.scoped < 0 ||
       (result.matches != null && !Array.isArray(result.matches))) throw new Error('Invalid SIEM result');
   const latest = Date.parse(result.latest);
+  const received = Date.parse(result.received);
+  if (![result.total, result.fresh].every(n => Number.isSafeInteger(n) && n >= 0) ||
+      result.total < Math.max(result.scoped, result.fresh)) throw new Error('Invalid SIEM counts');
   const generatedAt = new Date(now).toISOString();
   const events = (result.matches ?? []).map(row => ({
     ...row, affectedCountry: 'ID', failedSignIns: 0, distinctAccounts: 0,
@@ -58,7 +68,9 @@ export function watchSnapshot(result, now = Date.now()) {
   return {
     ...snapshot, source: 'BigQuery',
     latest: Number.isFinite(latest) ? new Date(latest).toISOString() : null,
-    stale: !Number.isFinite(latest) || now - latest > 900000,
+    received: Number.isFinite(received) ? new Date(received).toISOString() : null,
+    total: result.total, fresh: result.fresh,
+    stale: !result.fresh || ![latest, received].every(t => t <= now && now - t <= 900000),
     scoped: Number(result.scoped),
   };
 }
@@ -68,15 +80,8 @@ let cached;
 
 export async function readSnapshot(sa, token) {
   const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
-  const metadata = await fetch(table + '?fields=lastModifiedTime', {
-    headers, redirect: 'error', signal: AbortSignal.timeout(5000),
-  });
-  if (!metadata.ok) throw new Error('Table metadata unavailable');
-  const modified = Number((await metadata.json()).lastModifiedTime);
-  if (!Number.isFinite(modified)) throw new Error('Missing table timestamp');
-  if (Date.now() - modified > 86400000) {
-    return { ...watchSnapshot({ latest: null, scoped: 0 }), tableUpdated: new Date(modified).toISOString() };
-  }
+  const tenant = process.env.INDONESIA_WATCH_TENANT_ID?.trim();
+  if (!tenant) throw new Error('Missing watch tenant');
   const asof = new Date().toISOString();
   const response = await fetch(base + encodeURIComponent(sa.project_id) + '/queries', {
     method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(42000),
@@ -85,7 +90,7 @@ export async function readSnapshot(sa, token) {
       maximumBytesBilled: '3500000000', timeoutMs: 39000, maxResults: 1,
       parameterMode: 'NAMED', queryParameters: [{
         name: 'asof', parameterType: { type: 'TIMESTAMP' }, parameterValue: { value: asof },
-      }],
+      }, { name: 'tenant', parameterType: { type: 'STRING' }, parameterValue: { value: tenant } }],
     }),
   });
   if (!response.ok) throw new Error('Query unavailable');

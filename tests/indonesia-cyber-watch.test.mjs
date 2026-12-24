@@ -164,28 +164,38 @@ test('BigQuery route denies unauthenticated requests before contacting Google', 
   assert.equal(fetch.mock.callCount(), 0);
 });
 
-test('old SIEM tables return a coverage warning without scanning or generating events', async t => {
-  const { readSnapshot } = await import('../api/_watch-bigquery.js');
-  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ lastModifiedTime: '1000' }));
-  const data = await readSnapshot({ project_id: 'test' }, 'mock');
-  assert.equal(data.stale, true);
-  assert.equal(data.source, 'BigQuery');
-  assert.deepEqual(data.observations, []);
-  assert.equal(fetch.mock.callCount(), 1);
+test('v4 fails closed without a tenant and cannot count delayed or empty telemetry as fresh', async t => {
+  const { readSnapshot, watchSnapshot } = await import('../api/_watch-bigquery.js');
+  const env = process.env;
+  const old = env.INDONESIA_WATCH_TENANT_ID;
+  t.after(() => { if (old === undefined) delete env.INDONESIA_WATCH_TENANT_ID; else env.INDONESIA_WATCH_TENANT_ID = old; });
+  delete env.INDONESIA_WATCH_TENANT_ID;
+  await assert.rejects(readSnapshot({}, 'mock'), /tenant/);
+  const now = new Date().toISOString();
+  const empty = { scoped: 0, total: 0, fresh: 0, latest: null, received: null };
+  assert.equal(watchSnapshot(empty).stale, true);
+  assert.equal(watchSnapshot({ ...empty, total: 2, received: now, latest: now }).stale, true);
+  assert.equal(watchSnapshot({ ...empty, total: 1, fresh: 1, received: now, latest: now }).stale, false);
 });
 
 test('BigQuery uses the production table, filters fields and fails on incomplete results', async t => {
   const { readSnapshot } = await import('../api/_watch-bigquery.js');
+  const old = process.env.INDONESIA_WATCH_TENANT_ID;
+  t.after(() => { if (old === undefined) delete process.env.INDONESIA_WATCH_TENANT_ID; else process.env.INDONESIA_WATCH_TENANT_ID = old; });
+  process.env.INDONESIA_WATCH_TENANT_ID = 'test-only';
   let complete = true;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (!options.body) return Response.json({lastModifiedTime: String(Date.now())});
     const body = JSON.parse(options.body);
-    assert.match(body.query, /gatra-prd-c335\.gatra_database\.siem_events/);
+    assert.match(body.query, /gatra-prd-c335\.gatra_database\.siem_events_v2/);
+    assert.match(body.query, /tenant_id = @tenant/);
+    assert.match(body.query, /raw_event.synthetic/);
+    assert.equal(body.queryParameters[1].parameterValue.value, 'test-only');
     assert.equal(body.location, 'asia-southeast2');
     const latest = body.queryParameters[0].parameterValue.value;
     const matches = [{ id: 'opaque', observedAt: latest, assetCity: 'Medan',
       source_ip: '192.0.2.1', findings: [{type:'edr_execution',tool:'ARTEX',reference:'ref'}] }];
-    const v = JSON.stringify({latest, scoped: 1, matches});
+    const v = JSON.stringify({latest, received: latest, total: 1, fresh: 1, scoped: 1, matches});
     return Response.json({ jobComplete: complete, rows: [{ f: [{ v }] }] });
   });
   const data = await readSnapshot({ project_id: 'test' }, 'mock');

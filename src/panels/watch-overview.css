@@ -174,3 +174,9 @@
 .ai-key span:nth-child(2)::before { color:#ffb044 }
 .ai-key span:nth-child(3)::before { color:#c292ff }
 .ai-key span:nth-child(4)::before { color:#33f1a2 }
+
+.iw-health:not([hidden]) { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:8px; margin:12px 0 }
+.iw-health > div { padding:10px; color:#9eb7c9; background:#0b1c2c; border-left:2px solid #39dbc0; font:12px/1.5 monospace }
+.iw-health strong { display:block; color:#e4f6ff; margin-top:4px; font-size:14px }
+.iw-stale .iw-health > div { border-color:#ffbd68 }
+.iw-stale .ai-state { color:#ffcd83 }

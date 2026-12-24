@@ -79,7 +79,7 @@ async function handleRequest(request) {
   }
 
   if (feed === 'bigquery') {
-    if (!process.env.GOOGLE_SERVICE_ACCOUNT_KEY) return json({ error: 'BigQuery not configured' }, 503);
+    if (!process.env.INDONESIA_WATCH_TENANT_ID?.trim() || !process.env.GOOGLE_SERVICE_ACCOUNT_KEY) return json({ error: 'BigQuery not configured' }, 503);
     try {
       return json(await fetchBigQueryWatch());
     } catch {
