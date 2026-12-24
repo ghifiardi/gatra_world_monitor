@@ -1,6 +1,6 @@
 # Indonesia Cyber Watch
 
-Open **Indonesia Cyber Watch** in the CYBER web dashboard. It retrieves advisories from the BSSN / Id-SIRTII public listing and the Kemhan CSIRT site's warning section. Each source reports its availability independently. Advisory timestamps are shown in WIB where the publisher supplies them. Public advisories describe risks and provide context for triage.
+Open **Indonesia Cyber Watch** in the CYBER web dashboard. It retrieves advisories from the BSSN / Id-SIRTII public listing and the Kemhan CSIRT site's warning section. Each source reports its availability independently. If a publisher is unreachable, the watch labels the bundled snapshot with its capture date and retries on refresh. Advisory timestamps are shown in WIB where the publisher supplies them. Public advisories describe risks and provide context for triage.
 
 The identity panel reads snapshots from an authorized SIEM or identity monitoring service. The dashboard refreshes every 30 seconds while the tab is open and requests public advisories every five minutes. The **Refresh** button checks both feeds. Identity observations cover the last 24 hours. Snapshots older than 15 minutes are marked stale.
 

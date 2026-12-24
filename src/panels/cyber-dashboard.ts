@@ -19,6 +19,7 @@ export class CyberDashboard {
     this.container.innerHTML = this.buildHTML();
     this.indonesiaWatch = new IndonesiaCyberWatch(this.container.querySelector<HTMLElement>('#cdTabIndonesiaWatch')!);
     this.bindEvents();
+    if (new URLSearchParams(location.search).get('watch') === 'indonesia') this.switchTab('indonesia-watch');
     this.refreshData();
     // Auto-refresh every 30 seconds
     this.refreshTimer = setInterval(() => this.refreshData(), 30_000);

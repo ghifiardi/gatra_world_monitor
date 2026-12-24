@@ -2,6 +2,7 @@ import { isDesktopRuntime } from '@/services/runtime';
 import { escapeHtml } from '@/utils/sanitize';
 
 interface Advisory {
+  capturedAt?: string;
   title: string;
   source: string;
   url: string;
@@ -10,7 +11,7 @@ interface Advisory {
 }
 
 interface AdvisoryFeed {
-  sources: { source: string; status: 'ok' | 'unavailable' }[];
+  sources: { source: string; capturedAt?: string; status: 'ok' | 'unavailable' }[];
   advisories: Advisory[];
 }
 
@@ -129,11 +130,11 @@ export class IndonesiaCyberWatch {
       const data = await response.json() as AdvisoryFeed;
       if (!Array.isArray(data.sources) || !Array.isArray(data.advisories)) throw new Error('Invalid advisory response');
       this.advisories = data.advisories;
-      const statuses = data.sources.map(source => `${source.source} ${source.status === 'ok' ? 'available' : 'unavailable'}`).join(' · ');
+      const statuses = data.sources.map(source => `${source.source} ${source.capturedAt ? 'offline · snapshot ' + time(source.capturedAt) : 'available'}`).join(' · ');
       this.advisoryStatus.textContent = `${statuses}. ${this.advisories.length} advisories. Public advisories provide context for triage.`;
       this.advisoryList.innerHTML = this.advisories.map(advisory => `
         <li>${advisoryLink(advisory)}
-          <small>${escapeHtml(advisory.source)} · ${advisory.publishedAt ? time(advisory.publishedAt) : 'Publication date unavailable'}
+          <small>${escapeHtml(advisory.source)}${advisory.capturedAt ? ' (snapshot)' : ''} · ${advisory.publishedAt ? time(advisory.publishedAt) : 'Publication date unavailable'}
             ${advisory.cves.length ? ' · ' + escapeHtml(advisory.cves.join(', ')) : ''}
           </small>
         </li>`).join('');

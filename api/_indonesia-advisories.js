@@ -1,3 +1,4 @@
+import snapshots from './_indonesia-snapshot.js';
 import { extractCves } from './_indonesia-identity.js';
 
 const BSSN = 'https://idsirtii.bssn.go.id';
@@ -75,12 +76,16 @@ export async function loadAdvisories() {
       const rows = parse(await readFeedText(response));
       return { source, status: 'ok', rows: rows.slice(0, 12).map(row => ({ ...row, source })) };
     } catch {
-      return { source, status: 'unavailable', rows: [] };
+      const snapshot = snapshots[source];
+      return {
+        source, status: 'unavailable', capturedAt: snapshot.capturedAt,
+        rows: snapshot.rows.map(row => ({ ...row, source, capturedAt: snapshot.capturedAt })),
+      };
     }
   }));
   const rows = feeds.flatMap(feed => feed.rows);
   return {
-    sources: feeds.map(({ source, status }) => ({ source, status })),
+    sources: feeds.map(({ source, status, capturedAt }) => ({ source, status, capturedAt })),
     advisories: [...new Map(rows.map(row => [row.url, row])).values()],
   };
 }

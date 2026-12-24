@@ -89,6 +89,7 @@ test('public advisories remain available when one publisher fails', async (t) =>
   const response = await handler(new Request('http://localhost/api/indonesia-cyber-watch?feed=advisories'));
   assert.equal(response.status, 200);
   const data = await response.json();
-  assert.equal(data.advisories.length, 1);
+  assert.equal(data.advisories.filter(row => !row.capturedAt).length, 1);
+  assert.ok(data.advisories.some(row => row.capturedAt && row.source === 'Kemhan CSIRT'));
   assert.deepEqual(data.sources.map(source => source.status), ['ok', 'unavailable']);
 });

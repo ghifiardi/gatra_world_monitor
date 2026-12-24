@@ -1,7 +1,7 @@
 import { summarizeIdentityFeed } from './_indonesia-identity.js';
 import { loadAdvisories, readFeedText } from './_indonesia-advisories.js';
 
-export const config = { runtime: 'edge' };
+export const config = { runtime: 'edge', regions: ['sin1'] };
 
 function json(data, status = 200, cache = 'no-store') {
   return Response.json(data, {
@@ -25,7 +25,7 @@ export default async function handler(request) {
   const feed = new URL(request.url).searchParams.get('feed');
   if (feed === 'advisories') {
     const data = await loadAdvisories();
-    const available = data.sources.some(source => source.status === 'ok');
+    const available = data.advisories.length > 0 || data.sources.some(source => source.status === 'ok');
     return json(data, available ? 200 : 503, available ? 'public, s-maxage=300' : 'no-store');
   }
 
