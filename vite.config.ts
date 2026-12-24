@@ -477,6 +477,33 @@ function youtubeLivePlugin(): Plugin {
   };
 }
 
+function indonesiaWatchApiPlugin(): Plugin {
+  return {
+    name: 'indonesia-watch-api',
+    configureServer(server) {
+      server.middlewares.use('/api/indonesia-cyber-watch', async (req, res, next) => {
+        const url = new URL(req.originalUrl ?? '', 'http://localhost');
+        if (url.pathname !== '/api/indonesia-cyber-watch') return next();
+        try {
+          const { default: handler } = await import('./api/indonesia-cyber-watch.js');
+          const response = await handler(new Request(url, {
+            method: req.method,
+            headers: req.headers.authorization ? { Authorization: req.headers.authorization } : {},
+          }));
+          res.statusCode = response.status;
+          response.headers.forEach((value, key) => res.setHeader(key, value));
+          res.end(await response.text());
+        } catch {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.setHeader('Cache-Control', 'no-store');
+          res.end(JSON.stringify({ error: 'Indonesia Cyber Watch unavailable' }));
+        }
+      });
+    },
+  };
+}
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
@@ -486,6 +513,7 @@ export default defineConfig({
     polymarketPlugin(),
     youtubeLivePlugin(),
     sebufApiPlugin(),
+    indonesiaWatchApiPlugin(),
     brotliPrecompressPlugin(),
     VitePWA({
       registerType: 'autoUpdate',

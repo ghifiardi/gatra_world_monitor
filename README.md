@@ -43,6 +43,10 @@ GATRA adds a fourth variant (🛡️ CYBER) to World Monitor's existing World/Te
 - BNPB (disaster) and BMKG (meteorology) integration for Ring of Fire early warning
 - Cell tower overlay with population exposure estimation for disaster response
 
+### Indonesia Cyber Watch
+
+The CYBER dashboard shows live advisories from BSSN / Id-SIRTII and Kemhan CSIRT. An authenticated identity feed adds observations affecting Indonesian assets and shows the evidence behind activity labels. See the [identity feed setup](docs/indonesia-cyber-watch.md).
+
 ### GATRA AI Agents
 
 | Agent | Role | Technology |

@@ -1,0 +1,206 @@
+import { isDesktopRuntime } from '@/services/runtime';
+import { escapeHtml } from '@/utils/sanitize';
+
+interface Advisory {
+  capturedAt?: string;
+  title: string;
+  source: string;
+  url: string;
+  publishedAt: string | null;
+  cves: string[];
+}
+
+interface AdvisoryFeed {
+  sources: { source: string; capturedAt?: string; status: 'ok' | 'unavailable' }[];
+  advisories: Advisory[];
+}
+
+interface Observation {
+  id: string;
+  observedAt: string;
+  failedSignIns: number;
+  distinctAccounts: number;
+  cves: string[];
+  evidence: { activity: string; detail: string; reference?: string }[];
+}
+
+interface IdentityFeed {
+  generatedAt: string;
+  stale: boolean;
+  observations: Observation[];
+}
+
+const ENDPOINT = '/api/indonesia-cyber-watch';
+const time = (value: string) => new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta',
+}).format(new Date(value)) + ' WIB';
+
+function advisoryLink(advisory: Advisory): string {
+  const title = escapeHtml(advisory.title);
+  if (!/^https:\/\/(?:idsirtii\.bssn\.go\.id\/publications\/advisories\/[a-z0-9-]+|csirt\.kemhan\.go\.id\/portal\/berita\/\d+)$/.test(advisory.url)) return title;
+  return `<a href="${escapeHtml(advisory.url)}" target="_blank" rel="noopener noreferrer">${title}</a>`;
+}
+
+export class IndonesiaCyberWatch {
+  private advisories: Advisory[] = [];
+  private identity: IdentityFeed | null = null;
+  private credential = '';
+  private advisoryRequest = false;
+  private identityRequest: AbortController | null = null;
+  private lastAdvisoryCheck = 0;
+  private readonly advisoryStatus: HTMLElement;
+  private readonly advisoryList: HTMLElement;
+  private readonly identityStatus: HTMLElement;
+  private readonly identityList: HTMLElement;
+
+  constructor(root: HTMLElement) {
+    root.innerHTML = `
+      <section class="cd-card" aria-label="Public advisories">
+        <div class="cd-card-header cd-watch-header">
+          <h2 class="cd-card-title">Public advisories</h2>
+          <button type="button" class="cd-nav-btn" data-watch-refresh>Refresh</button>
+        </div>
+        <p class="cd-watch-status" role="status" data-watch-advisory-status>Waiting to load advisories.</p>
+        <ul class="cd-watch-list" data-watch-advisories></ul>
+      </section>
+      <section class="cd-card" aria-label="Identity observations">
+        <div class="cd-card-header"><h2 class="cd-card-title">Identity observations</h2></div>
+        <form class="cd-watch-form">
+          <label>Analyst access token <input type="password" required maxlength="505" autocomplete="off"></label>
+          <button class="cd-nav-btn" type="submit">Connect</button>
+          <button class="cd-nav-btn" type="button" data-watch-disconnect hidden>Disconnect</button>
+        </form>
+        <p class="cd-watch-status" role="status" data-watch-identity-status>Connect an authorized identity feed to see observations from the past 24 hours.</p>
+        <ul class="cd-watch-list" data-watch-observations></ul>
+      </section>`;
+    this.advisoryStatus = root.querySelector<HTMLElement>('[data-watch-advisory-status]')!;
+    this.advisoryList = root.querySelector<HTMLElement>('[data-watch-advisories]')!;
+    this.identityStatus = root.querySelector<HTMLElement>('[data-watch-identity-status]')!;
+    this.identityList = root.querySelector<HTMLElement>('[data-watch-observations]')!;
+    root.querySelector('[data-watch-refresh]')?.addEventListener('click', () => this.refresh(true));
+    const form = root.querySelector('form')!;
+    const input = form.querySelector('input')!;
+    const connect = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const disconnect = form.querySelector<HTMLButtonElement>('[data-watch-disconnect]')!;
+
+    if (isDesktopRuntime()) {
+      form.hidden = true;
+      this.identityStatus.textContent = 'The identity feed is available in the CYBER web dashboard.';
+      this.advisoryStatus.textContent = 'Open the CYBER web dashboard to load advisories.';
+      root.querySelector<HTMLButtonElement>('[data-watch-refresh]')!.hidden = true;
+      return;
+    }
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      this.credential = input.value.trim();
+      input.value = '';
+      if (!this.credential) return;
+      input.disabled = true;
+      connect.disabled = true;
+      disconnect.hidden = false;
+      void this.refreshIdentity();
+    });
+    disconnect.addEventListener('click', () => {
+      this.identityRequest?.abort();
+      this.identityRequest = null;
+      this.credential = '';
+      this.identity = null;
+      this.renderIdentity();
+      this.identityStatus.textContent = 'Identity feed disconnected.';
+      input.disabled = false;
+      connect.disabled = false;
+      disconnect.hidden = true;
+      input.focus();
+    });
+  }
+
+  public refresh(force = false): void {
+    if (isDesktopRuntime()) return;
+    if (force || Date.now() - this.lastAdvisoryCheck >= 300_000) void this.refreshAdvisories();
+    if (this.credential) void this.refreshIdentity();
+  }
+
+  private async refreshAdvisories(): Promise<void> {
+    if (this.advisoryRequest) return;
+    this.advisoryRequest = true;
+    this.lastAdvisoryCheck = Date.now();
+    if (!this.advisories.length) this.advisoryStatus.textContent = 'Loading advisories…';
+    try {
+      const response = await fetch(`${ENDPOINT}?feed=advisories`, { signal: AbortSignal.timeout(12_000) });
+      const data = await response.json() as AdvisoryFeed;
+      if (!Array.isArray(data.sources) || !Array.isArray(data.advisories)) throw new Error('Invalid advisory response');
+      this.advisories = data.advisories;
+      const statuses = data.sources.map(source => `${source.source} ${source.capturedAt ? 'offline · snapshot ' + time(source.capturedAt) : 'available'}`).join(' · ');
+      this.advisoryStatus.textContent = `${statuses}. ${this.advisories.length} advisories. Public advisories provide context for triage.`;
+      this.advisoryList.innerHTML = this.advisories.map(advisory => `
+        <li>${advisoryLink(advisory)}
+          <small>${escapeHtml(advisory.source)}${advisory.capturedAt ? ' (snapshot)' : ''} · ${advisory.publishedAt ? time(advisory.publishedAt) : 'Publication date unavailable'}
+            ${advisory.cves.length ? ' · ' + escapeHtml(advisory.cves.join(', ')) : ''}
+          </small>
+        </li>`).join('');
+    } catch {
+      this.advisories = [];
+      this.advisoryList.replaceChildren();
+      this.advisoryStatus.textContent = 'Public advisories are temporarily unavailable.';
+    } finally {
+      this.advisoryRequest = false;
+      this.renderIdentity();
+    }
+  }
+
+  private async refreshIdentity(): Promise<void> {
+    if (this.identityRequest) return;
+    const controller = new AbortController();
+    this.identityRequest = controller;
+    const timeout = setTimeout(() => controller.abort(), 12_000);
+    if (!this.identity) this.identityStatus.textContent = 'Loading identity observations…';
+    try {
+      const response = await fetch(`${ENDPOINT}?feed=identity`, {
+        headers: { Authorization: `Bearer ${this.credential}` },
+        cache: 'no-store',
+        redirect: 'error',
+        signal: controller.signal,
+      });
+      if (this.identityRequest !== controller) return;
+      if (!response.ok) {
+        this.identity = null;
+        if (response.status === 401) this.credential = '';
+        this.identityStatus.textContent = response.status === 401
+          ? 'Access denied. Disconnect and enter a valid analyst token.'
+          : response.status === 503 ? 'The server has no identity feed configured.' : 'Identity feed unavailable.';
+        return;
+      }
+      const identity = await response.json() as IdentityFeed;
+      if (this.identityRequest !== controller) return;
+      const updatedAt = time(identity.generatedAt);
+      this.identity = identity;
+      this.identityStatus.textContent = `${identity.stale ? 'Stale feed. ' : ''}Snapshot ${updatedAt}. ${identity.observations.length} recent observations affecting Indonesia.`;
+    } catch {
+      if (this.identityRequest !== controller) return;
+      this.identity = null;
+      this.identityStatus.textContent = 'Identity feed unavailable.';
+    } finally {
+      clearTimeout(timeout);
+      if (this.identityRequest === controller) {
+        this.identityRequest = null;
+        this.renderIdentity();
+      }
+    }
+  }
+
+  private renderIdentity(): void {
+    this.identityList.innerHTML = this.identity?.observations.map(row => {
+      const related = this.advisories.filter(advisory => advisory.cves.some(cve => row.cves.includes(cve)));
+      const evidence = row.evidence.map(item => `
+        <li><strong>${escapeHtml(item.activity)}</strong> · ${escapeHtml(item.detail)}
+          ${item.reference ? `<small>Evidence reference ${escapeHtml(item.reference)}</small>` : ''}
+        </li>`).join('');
+      return `<li>
+        <small>${time(row.observedAt)} · ${escapeHtml(row.id)}</small>
+        <div>${row.failedSignIns} failed sign-ins across ${row.distinctAccounts} accounts</div>
+        <ul class="cd-watch-evidence">${evidence || '<li>Activity unknown</li>'}</ul>
+        ${related.length ? `<small>Related by CVE · ${related.map(advisoryLink).join(' · ')}</small>` : ''}
+      </li>`;
+    }).join('') ?? '';
+  }
+}
