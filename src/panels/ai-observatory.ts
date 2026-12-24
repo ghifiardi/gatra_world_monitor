@@ -10,7 +10,7 @@ export interface Activity {
   disposition: string;
   evidence: { activity: string; detail: string; reference?: string }[];
 }
-type Feed = { source?: 'BigQuery'; tableUpdated?: string; latest?: string | null; scoped?: number; observations: Activity[]; stale: boolean; generatedAt: string };
+type Feed = { source?: 'BigQuery'; received?: string | null; total?: number; fresh?: number; latest?: string | null; scoped?: number; observations: Activity[]; stale: boolean; generatedAt: string };
 
 export const observatory = `
   <section class="cd-card ai-watch">
@@ -20,6 +20,7 @@ export const observatory = `
       <button type="button" data-exercise>Run simulation</button>
       <button type="button" data-access>Connect feed</button>
     </div>
+    <div class="iw-siem-health" hidden></div>
     <div class="ai-filters" aria-label="Filter observations"></div>
     <div class="ai-key" hidden><span>Unauthorized access</span><span>Policy denial</span><span>Needs review</span><span>Approved test</span></div>
     <div class="ai-findings"></div>
@@ -116,11 +117,23 @@ export class AiObservatory {
     this.simulate.textContent = this.exercise ? 'End simulation' : 'Run simulation';
     this.panel.querySelector('.ai-state')!.textContent = this.exercise ? 'SIMULATION · Synthetic events' :
       feed ? `${feed.stale ? 'Stale' : 'Snapshot'} · ${date(feed.generatedAt)} · Latest ${rows.length} in 24h` : 'Telemetry disconnected';
+    const health = this.panel.querySelector<HTMLElement>('.iw-siem-health')!;
+    health.replaceChildren();
+    health.hidden = feed?.source !== 'BigQuery';
     if (feed?.source === 'BigQuery') {
-      const state = this.panel.querySelector('.ai-state')!;
-      if (feed.tableUpdated) state.textContent = 'BigQuery · Stale table · ' + date(feed.tableUpdated);
-      else if (!feed.latest) state.textContent = 'BigQuery · No dated events in 24h';
-      else state.textContent = `BigQuery · ${feed.stale ? 'Stale' : 'Latest event'} · ${date(feed.latest)} · ${feed.scoped} ID events`;
+      this.panel.querySelector('.ai-state')!.textContent = feed.stale
+        ? 'Stale SIEM feed · Live coverage unavailable' : 'Chronicle · Recent events received';
+      for (const [label, value] of [
+        ['Received and observed · 15m', feed.fresh], ['Eligible events · 24h', feed.total],
+        ['Indonesia · 24h', feed.scoped], ['Last event · 24h', feed.latest ? date(feed.latest) : 'None'],
+        ['Last receipt · 24h', feed.received ? date(feed.received) : 'None'],
+      ]) {
+        const cell = document.createElement('div');
+        const metric = document.createElement('strong');
+        metric.textContent = String(value ?? '—');
+        cell.append(String(label), metric);
+        health.append(cell);
+      }
     }
     const buttons = this.panel.querySelector('.ai-filters')!;
     buttons.replaceChildren();

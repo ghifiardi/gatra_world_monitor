@@ -79,10 +79,14 @@ async function handleRequest(request) {
   }
 
   if (feed === 'bigquery') {
-    if (!process.env.GOOGLE_SERVICE_ACCOUNT_KEY) return json({ error: 'BigQuery not configured' }, 503);
+    if (!process.env.INDONESIA_WATCH_TENANT_ID?.trim() || process.env.VERCEL_ENV !== 'production') return json({ error: 'BigQuery not configured' }, 503);
     try {
       return json(await fetchBigQueryWatch());
-    } catch {
+    } catch (error) {
+      // Only log fixed operational labels. Upstream exceptions can contain credentials.
+      const label = error instanceof Error && /^(Google STS HTTP \d{3}|BigQuery HTTP \d{3}|Incomplete query|Missing workload identity|Missing Google access token)$/.test(error.message)
+        ? error.message : 'Watch authentication or query failure';
+      console.error('[indonesia-watch]', label);
       return json({ error: 'BigQuery unavailable' }, 502);
     }
   }
