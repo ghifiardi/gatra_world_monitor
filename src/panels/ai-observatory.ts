@@ -111,17 +111,17 @@ export class AiObservatory {
     const rows = feed?.observations ?? [];
     this.root.classList.toggle('iw-exercise', !!this.exercise);
     this.root.classList.toggle('iw-stale', !!feed?.stale);
+    this.panel.querySelector<HTMLElement>('.ai-key')!.hidden = !feed;
+    this.simulate.hidden = !!this.feed;
+    this.simulate.textContent = this.exercise ? 'End simulation' : 'Run simulation';
+    this.panel.querySelector('.ai-state')!.textContent = this.exercise ? 'SIMULATION · Synthetic events' :
+      feed ? `${feed.stale ? 'Stale' : 'Snapshot'} · ${date(feed.generatedAt)} · Latest ${rows.length} in 24h` : 'Telemetry disconnected';
     if (feed?.source === 'BigQuery') {
       const state = this.panel.querySelector('.ai-state')!;
       if (feed.tableUpdated) state.textContent = 'BigQuery · Stale table · ' + date(feed.tableUpdated);
       else if (!feed.latest) state.textContent = 'BigQuery · No dated events in 24h';
       else state.textContent = `BigQuery · ${feed.stale ? 'Stale' : 'Latest event'} · ${date(feed.latest)} · ${feed.scoped} ID events`;
     }
-    this.panel.querySelector<HTMLElement>('.ai-key')!.hidden = !feed;
-    this.simulate.hidden = !!this.feed;
-    this.simulate.textContent = this.exercise ? 'End simulation' : 'Run simulation';
-    this.panel.querySelector('.ai-state')!.textContent = this.exercise ? 'SIMULATION · Synthetic events' :
-      feed ? `${feed.stale ? 'Stale' : 'Snapshot'} · ${date(feed.generatedAt)} · Latest ${rows.length} in 24h` : 'Telemetry disconnected';
     const buttons = this.panel.querySelector('.ai-filters')!;
     buttons.replaceChildren();
     const matching = (key: string) => rows.filter(row => key === 'All' || row.categories.includes(key));
