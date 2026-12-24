@@ -2364,7 +2364,7 @@ export class MapComponent {
         if (this.state.zoom >= 3) {
           const label = document.createElement('div');
           label.className = 'flight-delay-label';
-          label.textContent = `${delay.iata} ${delay.avgDelayMinutes > 0 ? `+${delay.avgDelayMinutes}m` : ''}`;
+          label.textContent = `${delay.iata} ${delay.avgDelayMinutes > 0 ? `+${delay.avgDelayMinutes}m` : ''}${delay.source === 'computed' ? ' (simulated)' : ''}`;
           div.appendChild(label);
         }
 

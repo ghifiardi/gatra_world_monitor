@@ -1011,7 +1011,7 @@ export class MapPopup {
       'arrival_delay': t('popups.flight.arrivalDelay'),
       'general': t('popups.flight.delaysReported'),
     };
-    const delayTypeLabel = delayTypeLabels[delay.delayType] || t('popups.flight.delays');
+    const delayTypeLabel = delay.source === 'computed' ? t('popups.flight.simulatedDelay') : (delayTypeLabels[delay.delayType] || t('popups.flight.delays'));
     const icon = delay.delayType === 'ground_stop' ? '🛑' : delay.severity === 'severe' ? '✈️' : '🛫';
     const sourceLabels: Record<string, string> = {
       'faa': t('popups.flight.sources.faa'),
