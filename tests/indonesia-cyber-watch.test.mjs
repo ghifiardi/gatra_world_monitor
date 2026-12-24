@@ -93,3 +93,31 @@ test('public advisories remain available when one publisher fails', async (t) =>
   assert.ok(data.advisories.some(row => row.capturedAt && row.source === 'Kemhan CSIRT'));
   assert.deepEqual(data.sources.map(source => source.status), ['ok', 'unavailable']);
 });
+
+test('Node adapter returns timestamped live listings and only caches complete results', async t => {
+  let kemhanOnline = true;
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url.startsWith('https://idsirtii.')) {
+      return Response.json({ data: [{ slug: 'new-advisory', title: 'Current advisory' }] });
+    }
+    return kemhanOnline
+      ? new Response('<article class="advisory-item"><h3><a href="https://csirt.kemhan.go.id/portal/berita/101">New warning</a></h3></article>')
+      : new Response('', { status: 503 });
+  });
+  const request = { url: '/api/indonesia-cyber-watch?feed=advisories', method: 'GET', headers: {} };
+  const headers = new Headers();
+  let data;
+  const response = {
+    setHeader: (name, value) => headers.set(name, value),
+    end: body => { data = JSON.parse(body); },
+  };
+  await handler(request, response);
+  assert.equal(response.statusCode, 200);
+  assert.equal(data.advisories.length, 2);
+  assert.ok(data.sources.every(item => item.status === 'ok' && Date.parse(item.fetchedAt)));
+  assert.match(headers.get('cache-control'), /s-maxage=300/);
+  kemhanOnline = false;
+  await handler(request, response);
+  assert.equal(headers.get('cache-control'), 'no-store');
+  assert.ok(data.sources.find(item => item.source === 'Kemhan CSIRT').capturedAt);
+});
