@@ -1,3 +1,4 @@
+import { publicIntelligence, openCtiTargets } from './_indonesia-intelligence.js';
 import { summarizeIdentityFeed } from './_indonesia-identity.js';
 import { loadAdvisories, readFeedText } from './_indonesia-advisories.js';
 
@@ -41,17 +42,24 @@ async function handleRequest(request) {
     return json(data, 200, available ? 'public, s-maxage=300' : 'no-store');
   }
 
-  if (feed !== 'identity') return json({ error: 'Unknown feed' }, 400);
+  if (feed === 'intelligence') {
+    const data = await publicIntelligence();
+    const healthy = data.claims.status === 'live' && data.cloudflare.status !== 'unavailable';
+    return json(data, 200, healthy ? 'public, s-maxage=300' : 'no-store');
+  }
+  if (feed !== 'identity' && feed !== 'opencti') return json({ error: 'Unknown feed' }, 400);
   const accessToken = process.env.INDONESIA_WATCH_ACCESS_TOKEN;
   const feedToken = process.env.INDONESIA_WATCH_IDENTITY_TOKEN;
   const feedUrl = process.env.INDONESIA_WATCH_IDENTITY_URL;
-  if (!accessToken || accessToken.length < 32 || !feedToken || !feedUrl) {
+  if (!accessToken || accessToken.length < 32) {
     return json({ error: 'Identity feed is not configured' }, 503);
   }
   if (!await tokenMatches(request.headers.get('Authorization'), accessToken)) {
     return json({ error: 'Analyst access token required' }, 401);
   }
 
+  if (feed === 'opencti') return json(await openCtiTargets());
+  if (!feedToken || !feedUrl) return json({ error: 'Identity feed is not configured' }, 503);
   try {
     const url = new URL(feedUrl);
     if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Invalid feed URL');

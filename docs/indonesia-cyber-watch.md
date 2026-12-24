@@ -57,3 +57,13 @@ SigninLogs
 | top 500 by windowStart desc
 | project AppId, IPAddress, windowStart, windowEnd = windowStart + 5m, failedSignIns, distinctAccounts
 ```
+
+## Indonesia Cyber Watch v2
+
+The web dashboard checks public intelligence every five minutes while open. It reads the latest 12 distinct Indonesia-tagged entries from [Ransomware.live](https://www.ransomware.live/country/ID). Discovery dates refer to the tracker. Claims remain unverified and can be older than the retrieval time. Provider failures show an unavailable state.
+
+Set these secrets on the server in the intended Vercel environment and redeploy to activate authenticated providers.
+
+- `CLOUDFLARE_RADAR_TOKEN` grants Radar read access. The existing `CLOUDFLARE_API_TOKEN` is also supported. The [Radar target ranking](https://developers.cloudflare.com/api/radar/attacks/layer7/top/locations/methods/target/) shows Indonesia’s seven-day share of observed mitigated HTTP attacks using the billing country of the targeted zone where available. An absent ranking gives no estimate. This metric describes country trends.
+- `OPENCTI_TAXII_OBJECTS_URL` points to the full HTTPS objects endpoint of an analyst-approved OpenCTI TAXII 2.1 collection. Set `OPENCTI_TOKEN` to its read-only bearer token. Use the analyst token described above to access results independently of the identity exporter. All holders of that analyst token can read the displayed collection metadata.
+- Include STIX organizations, locations with country ID, campaigns, intrusion sets, malware or threat actors, and their located-at and targets relationships. Include dependencies in the collection. The reader accepts up to five pages of 3 MB each and rejects incomplete pagination. It shows at most 30 active targeting relationships ordered by modification time. The dashboard highlights exact organization name matches after case and whitespace normalization. Verify names and relationships in OpenCTI before escalating. A match alone cannot establish compromise.
