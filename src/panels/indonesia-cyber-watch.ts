@@ -1,3 +1,4 @@
+import { bssnUrl, parseBssn, readFeedText } from '../../lib/indonesia-advisories.js';
 import { isDesktopRuntime } from '@/services/runtime';
 import { escapeHtml } from '@/utils/sanitize';
 
@@ -11,7 +12,7 @@ interface Advisory {
 }
 
 interface AdvisoryFeed {
-  sources: { source: string; capturedAt?: string; status: 'ok' | 'unavailable' }[];
+  sources: { source: string; fetchedAt?: string; capturedAt?: string; status: 'ok' | 'unavailable' }[];
   advisories: Advisory[];
 }
 
@@ -39,6 +40,29 @@ function advisoryLink(advisory: Advisory): string {
   const title = escapeHtml(advisory.title);
   if (!/^https:\/\/(?:idsirtii\.bssn\.go\.id\/publications\/advisories\/[a-z0-9-]+|csirt\.kemhan\.go\.id\/portal\/berita\/\d+)$/.test(advisory.url)) return title;
   return `<a href="${escapeHtml(advisory.url)}" target="_blank" rel="noopener noreferrer">${title}</a>`;
+}
+
+async function refreshBssnInBrowser(data: AdvisoryFeed): Promise<void> {
+  const publisher = data.sources.find(item => item.source === 'BSSN / Id-SIRTII');
+  if (publisher?.status !== 'unavailable') return;
+  try {
+    const response = await fetch(bssnUrl, {
+      credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) return;
+    const rows = parseBssn(JSON.parse(await readFeedText(response)));
+    if (!rows.length) return;
+    data.advisories = [
+      ...rows.slice(0, 12).map(row => ({ ...row, source: publisher.source })),
+      ...data.advisories.filter(row => row.source !== publisher.source),
+    ];
+    publisher.status = 'ok';
+    publisher.fetchedAt = new Date().toISOString();
+    delete publisher.capturedAt;
+  } catch {
+    // Keep the dated response when the viewer also cannot reach BSSN.
+  }
 }
 
 export class IndonesiaCyberWatch {
@@ -126,11 +150,12 @@ export class IndonesiaCyberWatch {
     this.lastAdvisoryCheck = Date.now();
     if (!this.advisories.length) this.advisoryStatus.textContent = 'Loading advisories…';
     try {
-      const response = await fetch(`${ENDPOINT}?feed=advisories`, { signal: AbortSignal.timeout(12_000) });
+      const response = await fetch(`${ENDPOINT}?feed=advisories`, { signal: AbortSignal.timeout(22_000) });
       const data = await response.json() as AdvisoryFeed;
       if (!Array.isArray(data.sources) || !Array.isArray(data.advisories)) throw new Error('Invalid advisory response');
+      await refreshBssnInBrowser(data);
       this.advisories = data.advisories;
-      const statuses = data.sources.map(source => `${source.source} ${source.capturedAt ? 'offline · snapshot ' + time(source.capturedAt) : 'available'}`).join(' · ');
+      const statuses = data.sources.map(source => `${source.source} ${source.capturedAt ? 'offline · snapshot ' + time(source.capturedAt) : source.fetchedAt ? 'live · ' + time(source.fetchedAt) : 'available'}`).join(' · ');
       this.advisoryStatus.textContent = `${statuses}. ${this.advisories.length} advisories. Public advisories provide context for triage.`;
       this.advisoryList.innerHTML = this.advisories.map(advisory => `
         <li>${advisoryLink(advisory)}

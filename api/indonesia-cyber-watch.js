@@ -1,7 +1,7 @@
 import { summarizeIdentityFeed } from './_indonesia-identity.js';
 import { loadAdvisories, readFeedText } from './_indonesia-advisories.js';
 
-export const config = { runtime: 'edge', regions: ['sin1'] };
+export const config = { regions: ['sin1'], maxDuration: 30 };
 
 function json(data, status = 200, cache = 'no-store') {
   return Response.json(data, {
@@ -20,13 +20,25 @@ async function tokenMatches(header, secret) {
   return crypto.subtle.verify('HMAC', key, expected, encoder.encode(header.slice(7)));
 }
 
-export default async function handler(request) {
+// Vercel Node provides IncomingMessage, while Vite and tests use Web Requests.
+export default async function handler(request, response) {
+  if (request instanceof Request) return handleRequest(request);
+  const result = await handleRequest(new Request(new URL(request.url, 'https://localhost'), {
+    method: request.method,
+    headers: request.headers.authorization ? { Authorization: request.headers.authorization } : {},
+  }));
+  response.statusCode = result.status;
+  result.headers.forEach((value, name) => response.setHeader(name, value));
+  response.end(await result.text());
+}
+
+async function handleRequest(request) {
   if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
   const feed = new URL(request.url).searchParams.get('feed');
   if (feed === 'advisories') {
     const data = await loadAdvisories();
-    const available = data.advisories.length > 0 || data.sources.some(source => source.status === 'ok');
-    return json(data, available ? 200 : 503, available ? 'public, s-maxage=300' : 'no-store');
+    const available = data.sources.every(source => source.status === 'ok');
+    return json(data, 200, available ? 'public, s-maxage=300' : 'no-store');
   }
 
   if (feed !== 'identity') return json({ error: 'Unknown feed' }, 400);
