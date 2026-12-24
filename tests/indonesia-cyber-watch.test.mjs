@@ -205,3 +205,33 @@ test('BigQuery uses the production table, filters fields and fails on incomplete
   complete = false;
   await assert.rejects(readSnapshot({ project_id: 'test' }, 'mock'));
 });
+
+test('watch federation exchanges a workload JWT only at Google STS and rejects upstream errors', async t => {
+  const { exchangeWatchToken } = await import('../api/_watch-federation.js');
+  let status = 200;
+  const calls = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://sts.googleapis.com/v1/token');
+    assert.equal(options.redirect, 'error');
+    const body = JSON.parse(options.body);
+    assert.equal(body.subjectToken, 'fixture');
+    assert.equal(body.subjectTokenType, 'urn:ietf:params:oauth:token-type:jwt');
+    assert.ok(body.audience.endsWith('/workloadIdentityPools/gatra-watch-prod/providers/vercel'));
+    return Response.json({ access_token: 'fake', error_description: 'do not echo' }, { status });
+  });
+  await assert.rejects(exchangeWatchToken(''), /Missing workload/);
+  assert.equal(calls.mock.callCount(), 0);
+  assert.equal(await exchangeWatchToken('fixture'), 'fake');
+  status = 403;
+  await assert.rejects(exchangeWatchToken('fixture'), { message: 'Google STS HTTP 403' });
+});
+
+test('preview cannot exchange production watch credentials', async t => {
+  const { productionWatchToken } = await import('../api/_watch-federation.js');
+  const original = process.env.VERCEL_ENV;
+  t.after(() => {
+    if (original === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = original;
+  });
+  process.env.VERCEL_ENV = 'preview';
+  await assert.rejects(productionWatchToken(), /Production deployment required/);
+});

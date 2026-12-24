@@ -1,4 +1,4 @@
-import { getAccessToken } from './_gatra-auth.js';
+import { productionWatchToken } from './_watch-federation.js';
 import { summarizeIdentityFeed } from './_indonesia-identity.js';
 
 const base = 'https://bigquery.googleapis.com/bigquery/v2/projects/';
@@ -93,7 +93,7 @@ export async function readSnapshot(sa, token) {
       }, { name: 'tenant', parameterType: { type: 'STRING' }, parameterValue: { value: tenant } }],
     }),
   });
-  if (!response.ok) throw new Error('Query unavailable');
+  if (!response.ok) throw new Error('BigQuery HTTP ' + response.status);
   const data = await response.json();
   if (!data.jobComplete || data.errors?.length || !data.rows?.length) throw new Error('Incomplete query');
   return watchSnapshot(JSON.parse(data.rows[0].f[0].v), Date.parse(asof));
@@ -102,8 +102,8 @@ export async function readSnapshot(sa, token) {
 export async function fetchBigQueryWatch() {
   if (cached && Date.now() < cached.expires) return cached.value;
   if (!pending) {
-    const sa = JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_KEY);
-    pending = getAccessToken(sa).then(token => readSnapshot(sa, token)).then(value => {
+    const sa = { project_id: 'gatra-prd-c335' };
+    pending = productionWatchToken().then(token => readSnapshot(sa, token)).then(value => {
       cached = { value, expires: Date.now() + 300000 };
       return value;
     }).finally(() => { pending = undefined; });
