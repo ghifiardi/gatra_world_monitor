@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self' https://storage.googleapis.com; style-src 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Indonesia Cyber Watch • V6</title>
+<style>
+*{box-sizing:border-box}body{background:#07121d;color:#edf6fd;font:15px system-ui;margin:3vw auto;padding:0 3vw;max-width:1560px}
+header,.line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+small,label,summary{color:#7ee4d4;font:12px monospace;letter-spacing:1px}h1{font-size:clamp(24px,3vw,42px);margin:6px 0;letter-spacing:-1px}
+p{color:#a8bdd0;line-height:1.55;margin:8px 0}article,button,select{border:1px solid #243b50;background:#0e1e2e;color:inherit;border-radius:12px;padding:16px}
+button,select,summary{cursor:pointer}button{text-align:left;font:inherit}button:hover,button.on{border-color:#51dfcd;background:#12353f}
+b{display:block;font-size:26px;margin-top:6px;font-variant-numeric:tabular-nums}nav,main{display:grid;gap:12px;margin:18px 0}nav{grid-template-columns:repeat(5,1fr)}main{grid-template-columns:2.2fr 1fr}
+svg{width:100%;display:block;background:radial-gradient(#12344a,#091725);margin:12px 0;border-radius:8px}
+path{stroke:#53758a;stroke-width:.45;fill:#213c50}g.active{cursor:pointer}g.active:hover path,g.selected path{fill:#237673}
+circle{fill:#ff9165;stroke:#ffdfad;stroke-width:1}g.selected circle{fill:#45efd2}
+select{padding:9px}#rank{max-height:210px;overflow:auto}#rank button{width:100%;padding:8px 12px;margin-bottom:4px}
+h2{font-size:19px;margin:6px 0}hr{border:0;border-top:1px solid #243b50;margin:16px 0}
+@media(max-width:900px){main{grid-template-columns:1fr}nav{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:550px){nav{grid-template-columns:1fr 1fr}}
+
+[hidden]{display:none!important}input{background:#07121d;color:white;border:1px solid #53758a;border-radius:8px;padding:15px;font:inherit;max-width:100%}
+form{margin:8vh auto;max-width:580px;padding:32px;border:1px solid #314b61;border-radius:16px;background:#0e1e2e}
+form button{background:#78edd5;color:#03232b;font-weight:700} #status{font-weight:bold}
+</style>
+<header><div><small>INDONESIA / SOC &nbsp; • &nbsp; V6 &nbsp; / &nbsp; RESTRICTED</small><h1>Indonesia Cyber Watch</h1></div>
+<div><small id="status" role="status">SIGNED OUT</small><p id="stamp"></p></div><button id="logout" hidden>Sign out</button></header>
+<p>OpenObserve · F5 ASM &nbsp; / &nbsp; 15-minute window · distinct support IDs &nbsp; / &nbsp; Country aggregates</p>
+<form id="login"><small>ANALYST ACCESS</small><h2>Connect to OpenObserve</h2>
+<p>Enter a short-lived icw6 session from an authorized Google Cloud account to load the latest country counts directly from Google Cloud. The token stays in this tab until you sign out or reload.</p>
+<label for="secret">Session token</label><br><input type="password" autocomplete="off" id="secret" required maxlength="8192"> <button>Connect</button>
+<p id="error" role="alert"></p><details><summary>Get a session</summary><p>From the project checkout in Google Cloud Shell, run <code>python3 scripts/watch-v6/viewer.py</code>. Paste only the result starting with icw6. Generate a new session when Google access expires. Never paste your Google account token.</p></details></form>
+<section id="report" hidden>
+<nav id="metrics"></nav>
+<main><article><div class="line"><h2 id="title"></h2><select id="country" aria-label="Source country"></select></div>
+<svg viewBox="0 0 900 420" aria-label="Source country map"></svg>
+<p>● Marker size follows the selected count on a logarithmic scale. F5 source geography can reflect proxies. It does not identify victims or operators.</p>
+<div id="rank"></div></article>
+<article><small>BEHAVIORAL EVIDENCE</small><h2 id="scope"></h2><div id="evidence"></div></article></main>
+<details><summary>DETECTION RULES &amp; LIMITS</summary><p>One sweep means a source and country pair with at least 20 requests, 80% distinct URIs and two blocks. Shared IPs may combine users. AI review and ARTEX review require a matching marker on the same source as a sweep. This is correlation within the window. Tool names can be spoofed. Human review requires an explicit human, yes or true behavior value and a block on the same support ID. No marker proves attribution or compromise. Categories overlap. Missing IDs are excluded. No verified tenant or asset location is assumed.</p></details>
+</section>
+<script type="module" src="/watch-v6.js"></script></html>
