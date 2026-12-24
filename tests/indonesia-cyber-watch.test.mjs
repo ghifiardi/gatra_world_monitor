@@ -148,3 +148,50 @@ test('synthetic observations use a distinct route and carry a simulation flag', 
   assert.ok(data.observations.every(row => row.id.startsWith('exercise-')));
   assert.ok(data.observations.some(row => row.artex === 'Probable'));
 });
+
+test('BigQuery route denies unauthenticated requests before contacting Google', async t => {
+  const key = 'INDONESIA_WATCH_ACCESS_TOKEN';
+  const previous = process.env[key];
+  process.env[key] = 'x'.repeat(40);
+  t.after(() => {
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
+  });
+  const fetch = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected request'); });
+  const denied = await handler(new Request('https://example.test/api/indonesia-cyber-watch?feed=bigquery'));
+  assert.equal(denied.status, 401);
+  assert.equal(denied.headers.get('cache-control'), 'no-store');
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('old SIEM tables return a coverage warning without scanning or generating events', async t => {
+  const { readSnapshot } = await import('../api/_watch-bigquery.js');
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ lastModifiedTime: '1000' }));
+  const data = await readSnapshot({ project_id: 'test' }, 'mock');
+  assert.equal(data.stale, true);
+  assert.equal(data.source, 'BigQuery');
+  assert.deepEqual(data.observations, []);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('BigQuery uses the production table, filters fields and fails on incomplete results', async t => {
+  const { readSnapshot } = await import('../api/_watch-bigquery.js');
+  let complete = true;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (!options.body) return Response.json({lastModifiedTime: String(Date.now())});
+    const body = JSON.parse(options.body);
+    assert.match(body.query, /gatra-prd-c335\.gatra_database\.siem_events/);
+    assert.equal(body.location, 'asia-southeast2');
+    const latest = body.queryParameters[0].parameterValue.value;
+    const matches = [{ id: 'opaque', observedAt: latest, assetCity: 'Medan',
+      source_ip: '192.0.2.1', findings: [{type:'edr_execution',tool:'ARTEX',reference:'ref'}] }];
+    const v = JSON.stringify({latest, scoped: 1, matches});
+    return Response.json({ jobComplete: complete, rows: [{ f: [{ v }] }] });
+  });
+  const data = await readSnapshot({ project_id: 'test' }, 'mock');
+  assert.equal(data.observations[0].city, 'Medan');
+  assert.equal(data.observations[0].artex, 'Suspected');
+  assert.doesNotMatch(JSON.stringify(data), /192\.0\.2\.1/);
+  complete = false;
+  await assert.rejects(readSnapshot({ project_id: 'test' }, 'mock'));
+});

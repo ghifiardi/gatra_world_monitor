@@ -1,8 +1,9 @@
+import { fetchBigQueryWatch } from './_watch-bigquery.js';
 import { publicIntelligence, openCtiTargets } from './_indonesia-intelligence.js';
 import { summarizeIdentityFeed } from './_indonesia-identity.js';
 import { loadAdvisories, readFeedText } from './_indonesia-advisories.js';
 
-export const config = { regions: ['sin1'], maxDuration: 30 };
+export const config = { regions: ['sin1'], maxDuration: 60 };
 
 function json(data, status = 200, cache = 'no-store') {
   return Response.json(data, {
@@ -66,7 +67,7 @@ async function handleRequest(request) {
     const healthy = data.claims.status === 'live' && data.cloudflare.status !== 'unavailable';
     return json(data, 200, healthy ? 'public, s-maxage=300' : 'no-store');
   }
-  if (feed !== 'identity' && feed !== 'opencti') return json({ error: 'Unknown feed' }, 400);
+  if (!['identity', 'opencti', 'bigquery'].includes(feed)) return json({ error: 'Unknown feed' }, 400);
   const accessToken = process.env.INDONESIA_WATCH_ACCESS_TOKEN;
   const feedToken = process.env.INDONESIA_WATCH_IDENTITY_TOKEN;
   const feedUrl = process.env.INDONESIA_WATCH_IDENTITY_URL;
@@ -77,6 +78,14 @@ async function handleRequest(request) {
     return json({ error: 'Analyst access token required' }, 401);
   }
 
+  if (feed === 'bigquery') {
+    if (!process.env.GOOGLE_SERVICE_ACCOUNT_KEY) return json({ error: 'BigQuery not configured' }, 503);
+    try {
+      return json(await fetchBigQueryWatch());
+    } catch {
+      return json({ error: 'BigQuery unavailable' }, 502);
+    }
+  }
   if (feed === 'opencti') return json(await openCtiTargets());
   if (!feedToken || !feedUrl) return json({ error: 'Identity feed is not configured' }, 503);
   try {

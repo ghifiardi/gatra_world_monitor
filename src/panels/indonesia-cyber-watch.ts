@@ -29,6 +29,10 @@ interface Observation extends Activity {
 }
 
 interface IdentityFeed {
+  source?: 'BigQuery';
+  tableUpdated?: string;
+  latest?: string | null;
+  scoped?: number;
   generatedAt: string;
   stale: boolean;
   observations: Observation[];
@@ -73,6 +77,7 @@ export class IndonesiaCyberWatch {
   private readonly intelligence: IndonesiaIntelligence;
   private advisories: Advisory[] = [];
   private identity: IdentityFeed | null = null;
+  private source = 'bigquery';
   private credential = '';
   private advisoryRequest = false;
   private identityRequest: AbortController | null = null;
@@ -99,13 +104,14 @@ export class IndonesiaCyberWatch {
       <section class="cd-card" aria-label="Identity observations">
         <div class="cd-card-header"><h2 class="cd-card-title">OpenCTI targets and identity observations</h2></div>
         <form class="cd-watch-form">
+          <label>Source <select data-source><option value="bigquery">GATRA SOC · BigQuery</option><option value="identity">Identity exporter</option></select></label>
           <label>Analyst access token <input type="password" required maxlength="505" autocomplete="off"></label>
           <button class="cd-nav-btn" type="submit">Connect</button>
           <button class="cd-nav-btn" type="button" data-watch-disconnect hidden>Disconnect</button>
         </form>
         <p class="cd-watch-status" data-cti-status>Connect to check OpenCTI for Indonesian organizations targeted by campaigns, actors or malware.</p>
         <ul class="cd-watch-list" data-cti></ul>
-        <p class="cd-watch-status" role="status" data-watch-identity-status>Connect an authorized identity feed to see observations from the past 24 hours.</p>
+        <p class="cd-watch-status" role="status" data-watch-identity-status>Connect with your analyst token to check the last 24 hours of GATRA SOC events.</p>
         <ul class="cd-watch-list" data-watch-observations></ul>
       </section>`;
     this.observatory = new AiObservatory(root);
@@ -117,6 +123,7 @@ export class IndonesiaCyberWatch {
     this.identityList = root.querySelector<HTMLElement>('[data-watch-observations]')!;
     root.querySelector('[data-watch-refresh]')?.addEventListener('click', () => this.refresh(true));
     const form = root.querySelector('form')!;
+    const source = form.querySelector<HTMLSelectElement>('[data-source]')!;
     const input = form.querySelector('input')!;
     const connect = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     const disconnect = form.querySelector<HTMLButtonElement>('[data-watch-disconnect]')!;
@@ -133,6 +140,8 @@ export class IndonesiaCyberWatch {
       this.credential = input.value.trim();
       input.value = '';
       if (!this.credential) return;
+      this.source = source.value;
+      source.disabled = true;
       input.disabled = true;
       connect.disabled = true;
       disconnect.hidden = false;
@@ -148,6 +157,7 @@ export class IndonesiaCyberWatch {
       this.observatory.update(null);
       this.renderIdentity();
       this.identityStatus.textContent = 'Identity feed disconnected.';
+      source.disabled = false;
       input.disabled = false;
       connect.disabled = false;
       disconnect.hidden = true;
@@ -159,10 +169,13 @@ export class IndonesiaCyberWatch {
     if (isDesktopRuntime()) return;
     if (force || Date.now() - this.lastAdvisoryCheck >= 300_000) {
       void this.intelligence.refresh();
-      if (this.credential) void this.intelligence.connect(this.credential);
+      if (this.credential) {
+        void this.intelligence.connect(this.credential);
+        if (this.source === 'bigquery') void this.refreshIdentity();
+      }
       void this.refreshAdvisories();
     }
-    if (this.credential) void this.refreshIdentity();
+    if (this.credential && this.source === 'identity') void this.refreshIdentity();
   }
 
   private async refreshAdvisories(): Promise<void> {
@@ -202,10 +215,10 @@ export class IndonesiaCyberWatch {
     if (this.identityRequest) return;
     const controller = new AbortController();
     this.identityRequest = controller;
-    const timeout = setTimeout(() => controller.abort(), 12_000);
+    const timeout = setTimeout(() => controller.abort(), 55000);
     if (!this.identity) this.identityStatus.textContent = 'Loading identity observations…';
     try {
-      const response = await fetch(`${ENDPOINT}?feed=identity`, {
+      const response = await fetch(`${ENDPOINT}?feed=${this.source}`, {
         headers: { Authorization: `Bearer ${this.credential}` },
         cache: 'no-store',
         redirect: 'error',
@@ -220,13 +233,19 @@ export class IndonesiaCyberWatch {
         }
         this.identityStatus.textContent = response.status === 401
           ? 'Access denied. Disconnect and enter a valid analyst token.'
-          : response.status === 503 ? 'The server has no identity feed configured.' : 'Identity feed unavailable.';
+          : response.status === 503 ? 'Analyst access or selected source is not configured.' : 'Selected source unavailable.';
         return;
       }
       const identity = await response.json() as IdentityFeed;
       if (this.identityRequest !== controller) return;
       const updatedAt = time(identity.generatedAt);
       this.identity = identity;
+      if (identity.source === 'BigQuery') {
+        this.identityStatus.textContent = identity.tableUpdated
+          ? 'BigQuery · Table last updated ' + time(identity.tableUpdated) + '. Live coverage unavailable.'
+          : `BigQuery · ${identity.scoped} Indonesia-scoped events · ${identity.observations.length} matching records · checked ${updatedAt}`;
+        return;
+      }
       this.identityStatus.textContent = `${identity.stale ? 'Stale feed. ' : ''}Snapshot ${updatedAt}. ${identity.observations.length} recent observations affecting Indonesia.`;
     } catch {
       if (this.identityRequest !== controller) return;
@@ -251,7 +270,8 @@ export class IndonesiaCyberWatch {
         </li>`).join('');
       return `<li>
         <small>${time(row.observedAt)} · ${escapeHtml(row.id)}</small>
-        <div>${row.failedSignIns} failed sign-ins across ${row.distinctAccounts} accounts</div>
+        ${this.identity?.source === 'BigQuery' ? '<div>GATRA SOC · SIEM evidence</div>' :
+          `<div>${row.failedSignIns} failed sign-ins across ${row.distinctAccounts} accounts</div>`}
         <ul class="cd-watch-evidence">${evidence || '<li>Activity unknown</li>'}</ul>
         ${related.length ? `<small>Related by CVE · ${related.map(advisoryLink).join(' · ')}</small>` : ''}
       </li>`;

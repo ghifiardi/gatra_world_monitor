@@ -10,7 +10,7 @@ export interface Activity {
   disposition: string;
   evidence: { activity: string; detail: string; reference?: string }[];
 }
-type Feed = { observations: Activity[]; stale: boolean; generatedAt: string };
+type Feed = { source?: 'BigQuery'; tableUpdated?: string; latest?: string | null; scoped?: number; observations: Activity[]; stale: boolean; generatedAt: string };
 
 export const observatory = `
   <section class="cd-card ai-watch">
@@ -116,6 +116,12 @@ export class AiObservatory {
     this.simulate.textContent = this.exercise ? 'End simulation' : 'Run simulation';
     this.panel.querySelector('.ai-state')!.textContent = this.exercise ? 'SIMULATION · Synthetic events' :
       feed ? `${feed.stale ? 'Stale' : 'Snapshot'} · ${date(feed.generatedAt)} · Latest ${rows.length} in 24h` : 'Telemetry disconnected';
+    if (feed?.source === 'BigQuery') {
+      const state = this.panel.querySelector('.ai-state')!;
+      if (feed.tableUpdated) state.textContent = 'BigQuery · Stale table · ' + date(feed.tableUpdated);
+      else if (!feed.latest) state.textContent = 'BigQuery · No dated events in 24h';
+      else state.textContent = `BigQuery · ${feed.stale ? 'Stale' : 'Latest event'} · ${date(feed.latest)} · ${feed.scoped} ID events`;
+    }
     const buttons = this.panel.querySelector('.ai-filters')!;
     buttons.replaceChildren();
     const matching = (key: string) => rows.filter(row => key === 'All' || row.categories.includes(key));
@@ -151,6 +157,11 @@ export class AiObservatory {
     const findings = this.panel.querySelector('.ai-findings')!;
     if (!feed) {
       findings.textContent = 'Connect authorized telemetry for local ARTEX evidence, or run a simulation to explore the map.';
+      return;
+    }
+    if (feed.source === 'BigQuery' && !feed.scoped) {
+      findings.textContent = feed.stale ? 'Current coverage unavailable. Check SIEM ingestion.' :
+        'No events with Indonesian affected-asset evidence in the last 24 hours.';
       return;
     }
     findings.innerHTML = visible.map(row => `<details>
