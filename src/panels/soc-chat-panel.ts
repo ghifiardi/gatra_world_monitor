@@ -1898,21 +1898,20 @@ function injectCSS(): void {
 }
 .soc-chat-hdr-title { font-size: 12px; font-weight: 700; color: #ccc; letter-spacing: 1px; }
 .soc-chat-hdr-live {
-  font-size: 9px; font-weight: 600; color: #22c55e; padding: 1px 6px;
-  border-radius: 3px; background: rgba(34,197,94,0.12);
+  font-size: 9px; font-weight: 600; color: #f59e0b; padding: 1px 6px;
+  border-radius: 3px; background: rgba(245,158,11,0.12);
   display: inline-flex; align-items: center; gap: 4px;
 }
-.soc-chat-hdr-live::before {
-  content:''; width: 5px; height: 5px; border-radius: 50%;
-  background: #22c55e; animation: soc-pulse 2s infinite;
-}
-@keyframes soc-pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
 .soc-chat-hdr-info { font-size: 10px; color: #666; margin-left: auto; }
 .soc-chat-close {
   background: none; border: none; color: #888; font-size: 18px;
   cursor: pointer; padding: 0 4px; margin-left: 6px;
 }
 .soc-chat-close:hover { color: #fff; }
+.soc-chat-demo-note {
+  font-size: 10px; color: #d97706; background: rgba(245,158,11,0.08);
+  border-bottom: 1px solid #2a2a2a; padding: 4px 14px; flex-shrink: 0;
+}
 
 /* Messages area */
 .soc-chat-msgs {
@@ -2125,10 +2124,11 @@ export class SocChatPanel {
       <div class="soc-chat-drawer">
         <div class="soc-chat-hdr">
           <span class="soc-chat-hdr-title">SOC COMMS</span>
-          <span class="soc-chat-hdr-live">LIVE</span>
+          <span class="soc-chat-hdr-live">DEMO</span>
           <span class="soc-chat-hdr-info">Phase 2 \u00B7 Agent-in-the-Loop</span>
           <button class="soc-chat-close">\u00D7</button>
         </div>
+        <div class="soc-chat-demo-note">Demo: some figures in agent replies are generated, not measured.</div>
         <div class="soc-chat-msgs"></div>
         <div class="soc-chat-input-area">
           <div class="soc-chat-actions">
