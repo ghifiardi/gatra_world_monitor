@@ -104,3 +104,9 @@ The five-minute snapshot includes eligible events observed and received in the l
 From the repository run `node scripts/watch-mac-reader.mjs` with Chrome installed, project dependencies installed and an active gcloud session authorized to query the table. The command opens a dedicated Chrome window on the production watch and uses local Google authorization. Close the window to stop. Add `--check` for a single headless check.
 
 While the watch tab is active it checks every five minutes. Each uncached read can incur BigQuery charges up to the configured 3.5 GB scan limit. No listener runs on localhost. The browser receives the filtered summary through a Playwright binding restricted to this page and URL. Google credentials stay in the local reader. Only run this against a trusted production deployment. The local reader leaves the ordinary server connection unchanged.
+
+### F5 WAF coverage
+
+The watch counts normalized `f5_waf` events separately from Chronicle. Forward only a verified tenant-specific stream through the MSSP API. Include `source: "f5_waf"` inside each event, an opaque stable `alarm_id`, the original UTC `timestamp`, `event_type`, explicit synthetic and exercise flags, and the F5 `request_status`. Only an explicit blocked status contributes to the blocked count. Supply affected country from verified asset inventory. Do not infer ownership or location from a sender IP, client geography, or the default OpenObserve organization.
+
+The dashboard deduplicates WAF records by alarm ID within the query window. It does not use WAF payloads to infer human, agent or ARTEX activity. WAF delivery cannot refresh Chronicle coverage. Verify recent original event times and BigQuery ingestion times together before declaring the feed live. Enabling these metrics does not configure a forwarder.

@@ -235,3 +235,14 @@ test('preview cannot exchange production watch credentials', async t => {
   process.env.VERCEL_ENV = 'preview';
   await assert.rejects(productionWatchToken(), /Production deployment required/);
 });
+
+test('F5 coverage never implies Chronicle freshness or AI attribution', async () => {
+  const { watchSnapshot } = await import('../api/_watch-bigquery.js');
+  const waf = { total: 3, blocked: 2, fresh: 1, scoped: 0, latest: new Date().toISOString() };
+  const result = { total: 0, fresh: 0, scoped: 0, latest: null, received: null, waf: { ...waf, raw: 'private' } };
+  const snapshot = watchSnapshot(result);
+  assert.deepEqual(snapshot.waf, waf);
+  assert.equal(snapshot.stale, true);
+  assert.deepEqual(snapshot.observations, []);
+  assert.throws(() => watchSnapshot({ ...result, waf: { ...waf, blocked: 5 } }), /Invalid WAF/);
+});
