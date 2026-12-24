@@ -4,7 +4,8 @@ import './watch-overview.css';
 
 export const overview = `
   <div class="iw-toolbar">
-    <h2>Indonesia Cyber Watch v4</h2>
+    <h2>Indonesia Cyber Watch v5</h2>
+    <a href="/watch-v5.html" target="_blank" rel="noopener noreferrer" style="color:var(--aqua)">F5 threat map ↗</a>
     <input type="search" aria-label="Search public intelligence" placeholder="Organization, group or CVE">
     <select aria-label="Time range">
       <option value="all">All loaded dates</option>
