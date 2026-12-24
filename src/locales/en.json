@@ -1269,7 +1269,7 @@
       "sources": {
         "faa": "FAA ASWS",
         "eurocontrol": "Eurocontrol",
-        "computed": "Computed"
+        "computed": "Computed (Simulated - not real data)"
       },
       "regions": {
         "americas": "Americas",

@@ -2472,7 +2472,11 @@ export class DeckGLMap {
         return { html: `<div class="deckgl-tooltip"><strong>${typeIcon} ${text(obj.name)}</strong><br/>${text(obj.type || t('components.deckgl.tooltip.port'))} - ${text(obj.country)}</div>` };
       }
       case 'flight-delays-layer':
-        return { html: `<div class="deckgl-tooltip"><strong>${text(obj.airport)}</strong><br/>${text(obj.severity)}: ${text(obj.reason)}</div>` };
+        let sourceLine = '';
+        if (obj.source === 'computed') {
+          sourceLine = `<br/>${t('popups.flight.sources.computed')}`;
+        }
+        return { html: `<div class="deckgl-tooltip"><strong>${text(obj.name)}</strong><br/>${text(obj.severity)}: ${text(obj.reason)}${sourceLine}</div>` };
       case 'gulf-flights-layer': {
         const typeTag = obj.isMilitary ? '🔴 MIL' : '✈';
         return { html: `<div class="deckgl-tooltip"><strong>${typeTag} ${text(obj.callsign)}</strong><br/>${text(obj.originCountry)}<br/>ALT ${obj.altitude?.toLocaleString() || 0}ft · ${obj.speed || 0}kts · HDG ${obj.heading || 0}°</div>` };
