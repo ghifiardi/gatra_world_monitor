@@ -71,11 +71,15 @@ const SOURCES = [
 export async function loadAdvisories() {
   const feeds = await Promise.all(SOURCES.map(async ({ source, url, parse }) => {
     try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(8_000), redirect: 'error' });
-      if (!response.ok) throw new Error('Advisory source unavailable');
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(15_000), redirect: 'error',
+        headers: { 'User-Agent': 'GATRA World Monitor/1.0 (+https://worldmonitor-gatra.vercel.app)' },
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
       const rows = parse(await readFeedText(response));
-      return { source, status: 'ok', rows: rows.slice(0, 12).map(row => ({ ...row, source })) };
-    } catch {
+      return { source, status: 'ok', fetchedAt: new Date().toISOString(), rows: rows.slice(0, 12).map(row => ({ ...row, source })) };
+    } catch (error) {
+      console.warn('Advisory fetch failed', source, error.name, error.cause?.code ?? error.message.slice(0, 100));
       const snapshot = snapshots[source];
       return {
         source, status: 'unavailable', capturedAt: snapshot.capturedAt,
@@ -85,7 +89,7 @@ export async function loadAdvisories() {
   }));
   const rows = feeds.flatMap(feed => feed.rows);
   return {
-    sources: feeds.map(({ source, status, capturedAt }) => ({ source, status, capturedAt })),
+    sources: feeds.map(({ source, status, capturedAt, fetchedAt }) => ({ source, status, capturedAt, fetchedAt })),
     advisories: [...new Map(rows.map(row => [row.url, row])).values()],
   };
 }

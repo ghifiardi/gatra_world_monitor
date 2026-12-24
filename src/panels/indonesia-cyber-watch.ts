@@ -11,7 +11,7 @@ interface Advisory {
 }
 
 interface AdvisoryFeed {
-  sources: { source: string; capturedAt?: string; status: 'ok' | 'unavailable' }[];
+  sources: { source: string; fetchedAt?: string; capturedAt?: string; status: 'ok' | 'unavailable' }[];
   advisories: Advisory[];
 }
 
@@ -126,11 +126,11 @@ export class IndonesiaCyberWatch {
     this.lastAdvisoryCheck = Date.now();
     if (!this.advisories.length) this.advisoryStatus.textContent = 'Loading advisories…';
     try {
-      const response = await fetch(`${ENDPOINT}?feed=advisories`, { signal: AbortSignal.timeout(12_000) });
+      const response = await fetch(`${ENDPOINT}?feed=advisories`, { signal: AbortSignal.timeout(22_000) });
       const data = await response.json() as AdvisoryFeed;
       if (!Array.isArray(data.sources) || !Array.isArray(data.advisories)) throw new Error('Invalid advisory response');
       this.advisories = data.advisories;
-      const statuses = data.sources.map(source => `${source.source} ${source.capturedAt ? 'offline · snapshot ' + time(source.capturedAt) : 'available'}`).join(' · ');
+      const statuses = data.sources.map(source => `${source.source} ${source.capturedAt ? 'offline · snapshot ' + time(source.capturedAt) : source.fetchedAt ? 'live · ' + time(source.fetchedAt) : 'available'}`).join(' · ');
       this.advisoryStatus.textContent = `${statuses}. ${this.advisories.length} advisories. Public advisories provide context for triage.`;
       this.advisoryList.innerHTML = this.advisories.map(advisory => `
         <li>${advisoryLink(advisory)}
