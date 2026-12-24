@@ -2,9 +2,11 @@ import { getAlerts, getAgentStatus, getIncidentSummary } from '@/gatra/connector
 import { calculateCII } from '@/services/country-instability';
 import { getAgentRegistry, getTrafficLog, type A2aTrafficEvent, type RegisteredAgent } from '@/services/a2a-security';
 import { escapeHtml } from '@/utils/sanitize';
+import { IndonesiaCyberWatch } from './indonesia-cyber-watch';
 
 export class CyberDashboard {
   private container: HTMLElement;
+  private indonesiaWatch: IndonesiaCyberWatch | null = null;
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(container: HTMLElement) {
@@ -15,6 +17,7 @@ export class CyberDashboard {
   /** Build and inject the full cyber dashboard into the container */
   public render(): void {
     this.container.innerHTML = this.buildHTML();
+    this.indonesiaWatch = new IndonesiaCyberWatch(this.container.querySelector<HTMLElement>('#cdTabIndonesiaWatch')!);
     this.bindEvents();
     this.refreshData();
     // Auto-refresh every 30 seconds
@@ -86,6 +89,7 @@ export class CyberDashboard {
           <div class="cd-main">
             <div class="cd-tabs">
               <button class="cd-tab cd-tab-active" data-cdtab="threat-feed">Threat feed</button>
+              <button class="cd-tab" data-cdtab="indonesia-watch">Indonesia Cyber Watch</button>
               <button class="cd-tab" data-cdtab="a2a-monitor">A2A monitor</button>
               <button class="cd-tab" data-cdtab="cii-posture">CII & posture</button>
               <button class="cd-tab" data-cdtab="mitre-mapping">MITRE mapping</button>
@@ -121,6 +125,7 @@ export class CyberDashboard {
               </div>
             </div>
 
+            <div class="cd-tab-content" id="cdTabIndonesiaWatch"></div>
             <div class="cd-tab-content" id="cdTabA2A"></div>
             <div class="cd-tab-content" id="cdTabCII"></div>
             <div class="cd-tab-content" id="cdTabMitre"></div>
@@ -171,6 +176,7 @@ export class CyberDashboard {
     // Update tab content
     const tabMap: Record<string, string> = {
       'threat-feed': 'cdTabThreatFeed',
+      'indonesia-watch': 'cdTabIndonesiaWatch',
       'a2a-monitor': 'cdTabA2A',
       'cii-posture': 'cdTabCII',
       'mitre-mapping': 'cdTabMitre',
@@ -180,9 +186,11 @@ export class CyberDashboard {
       const el = document.getElementById(elId);
       if (el) el.classList.toggle('cd-tab-visible', key === tabId);
     }
+    if (tabId === 'indonesia-watch') this.indonesiaWatch?.refresh();
   }
 
   public refreshData(): void {
+    if (this.container.querySelector('#cdTabIndonesiaWatch.cd-tab-visible')) this.indonesiaWatch?.refresh();
     this.updateMetrics();
     this.updateThreatFeed();
     this.updateTrustScores();
@@ -603,6 +611,7 @@ const CYBER_DASHBOARD_CSS = `
 /* ── Tabs ─────────────────────────────────────────────────────── */
 .cd-tabs {
   display: flex;
+  overflow-x: auto;
   gap: 0;
   padding: 0 20px;
   border-bottom: 1px solid rgba(56, 189, 248, 0.08);
@@ -610,6 +619,7 @@ const CYBER_DASHBOARD_CSS = `
   background: #0a0d12;
 }
 .cd-tab {
+  flex-shrink: 0;
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
@@ -654,6 +664,16 @@ const CYBER_DASHBOARD_CSS = `
   color: #475569;
   margin-left: auto;
 }
+.cd-watch-header { justify-content: space-between; }
+#cdTabIndonesiaWatch h2 { margin: 0; }
+.cd-watch-status, .cd-watch-form { margin: 12px 16px; color: #a7b6ca; font-size: 12px; }
+.cd-watch-form:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cd-watch-form input { max-width: 100%; margin-left: 6px; padding: 5px; color: #e2e8f0; background: #080a10; border: 1px solid #475569; border-radius: 4px; }
+.cd-watch-list { list-style: none; margin: 0; padding: 0; }
+.cd-watch-list > li { padding: 10px 16px; border-top: 1px solid rgba(56, 189, 248, 0.08); font-size: 13px; overflow-wrap: anywhere; }
+.cd-watch-list a { color: #7dd3fc; }
+.cd-watch-list small { display: block; margin-top: 3px; color: #a7b6ca; }
+.cd-watch-evidence { padding-left: 18px; margin: 5px 0; }
 .cd-live-badge {
   font-size: 10px;
   font-weight: 700;
