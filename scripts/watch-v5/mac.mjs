@@ -1,3 +1,4 @@
+import { checkDashboard } from './check.mjs';
 import { chromium } from 'playwright';
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -38,8 +39,7 @@ try {
   await page.locator('#mode').filter({hasText:'PRIVATE'}).waitFor();
   console.log(await page.locator('#status').innerText(), await page.locator('#metrics button').first().innerText());
   if (check) {
-    await page.locator('circle').first().click({timeout:5000});
-    await page.locator('#metrics button').nth(3).click();
+    await checkDashboard(page);
     console.log(await page.locator('#title').innerText());
   } else await page.waitForEvent('close',{timeout:0});
 } finally {
