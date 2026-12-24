@@ -21,9 +21,14 @@ def publish():
     if not valid(doc,time.time_ns()//1000000,120000):
         raise ValueError('Invalid aggregate schema')
     key=Path(os.environ['CREDENTIALS_DIRECTORY'],'writer').read_text().strip()
+    client=http.build_opener(http.ProxyHandler({}),Direct)
+    meta=http.Request('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience='+url.removesuffix('/v6'),
+                      headers={'Metadata-Flavor':'Google'})
+    with client.open(meta,timeout=8) as response:
+        identity=response.read().decode().strip()
     req=http.Request(url,data=json.dumps(doc).encode(),headers={
-        'Authorization':'Bearer '+key,'Content-Type':'application/json'})
-    with http.build_opener(http.ProxyHandler({}),Direct).open(req,timeout=25) as r:
+        'X-Serverless-Authorization':'Bearer '+identity,'Authorization':'Bearer '+key,'Content-Type':'application/json'})
+    with client.open(req,timeout=25) as r:
         if r.status!=204:
             raise RuntimeError('Publication failed')
 

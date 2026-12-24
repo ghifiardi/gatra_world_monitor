@@ -1,8 +1,10 @@
-const api=''; // Set to the approved HTTPS Cloud Run /v6 URL at deployment.
+const api='https://storage.googleapis.com/storage/v1/b/gatra-prd-c335-icw6-asia-southeast2/o/current.json?alt=media';
 const $=s=>document.querySelector(s);
 let token='', generation=0, metric='bots',scope='',timer, last, world;
 const status=$('#status');
 function clearReport(message){
+ $('#country').onchange=null;
+
  last=null;status.textContent=message;status.style.color='#ff9165';
  $('#report').hidden=true;$('#stamp').textContent='';
  for(const s of ['#metrics','#rank','#evidence','#scope','#country','svg']) $(s).replaceChildren();
@@ -13,11 +15,10 @@ function logout(message=''){
 }
 $('#logout').onclick=()=>logout();
 window.addEventListener('pagehide',()=>logout());
-if(!api){
- $('#login').hidden=true;status.textContent='DISCONNECTED · GCP endpoint pending';
-}
 $('#login').onsubmit=e=>{
- e.preventDefault(); if(!api)return; token=$('#secret').value.trim();$('#secret').value='';
+ e.preventDefault(); const input=$('#secret').value.trim();$('#secret').value='';
+ if(!input.startsWith('icw6.')||input.length<7)return logout('Use a Cyber Watch session starting with icw6.');
+ token=input.slice(5);
  $('#login').hidden=true;$('#logout').hidden=false;status.textContent='CONNECTING';
  refresh(++generation);
 };
@@ -25,9 +26,13 @@ async function refresh(id){
  try{
  const r=await fetch(api,{headers:{Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});
  if(id!==generation)return;
- if([401,403].includes(r.status))return logout('Access denied. Check your viewer token.');
+ if([401,403].includes(r.status))return logout('Access denied or expired. Generate a new session.');
  if(!r.ok)throw Error();
  const data=await r.json();
+ data.now=Date.now();
+ if(!Number.isSafeInteger(data.end)||!Number.isSafeInteger(data.latest)||data.end>data.now+120000||
+    data.now-data.end>900000||data.latest>data.end||!data.countries)throw Error();
+ if(id!==generation)return;
  world??=(await (await fetch('/data/countries.geojson',{signal:AbortSignal.timeout(15000)})).json()).features
 .filter(f=>['Polygon','MultiPolygon'].includes(f.geometry?.type)).map(({properties:p,geometry:g})=>[
  p['ISO3166-1-Alpha-2'],p.name,(g.type==='MultiPolygon'?g.coordinates:[g.coordinates]).map(poly=>poly[0])
@@ -46,6 +51,7 @@ async function refresh(id){
 }
 function age(){
  if(!last)return;
+ if(performance.now()-last.start+last.now-last.end>900000){clearReport('DISCONNECTED · snapshot expired');return;}
  const secs=Math.floor((Math.max(last.now,last.end)-last.latest+performance.now()-last.start)/1000);
  status.textContent=!last.latest?'NO EVENTS':(secs>=360?'STALE':'● LIVE')+' · latest event '+secs+'s ago';
  status.style.color=last.latest&&secs<360?'#7ee4d4':'#ff9165';

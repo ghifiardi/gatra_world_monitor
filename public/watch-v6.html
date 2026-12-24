@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self' https://storage.googleapis.com; style-src 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Indonesia Cyber Watch • V6</title>
 <style>
@@ -25,9 +25,9 @@ form button{background:#78edd5;color:#03232b;font-weight:700} #status{font-weigh
 <div><small id="status" role="status">SIGNED OUT</small><p id="stamp"></p></div><button id="logout" hidden>Sign out</button></header>
 <p>OpenObserve · F5 ASM &nbsp; / &nbsp; 15-minute window · distinct support IDs &nbsp; / &nbsp; Country aggregates</p>
 <form id="login"><small>ANALYST ACCESS</small><h2>Connect to OpenObserve</h2>
-<p>Enter your viewer token to load the latest country counts directly from Google Cloud. The token stays in this tab until you sign out or reload.</p>
-<label for="secret">Viewer token</label><br><input type="password" autocomplete="off" id="secret" required maxlength="128"> <button>Connect</button>
-<p id="error" role="alert"></p></form>
+<p>Enter a short-lived icw6 session from an authorized Google Cloud account to load the latest country counts directly from Google Cloud. The token stays in this tab until you sign out or reload.</p>
+<label for="secret">Session token</label><br><input type="password" autocomplete="off" id="secret" required maxlength="8192"> <button>Connect</button>
+<p id="error" role="alert"></p><details><summary>Get a session</summary><p>From the project checkout in Google Cloud Shell, run <code>python3 scripts/watch-v6/viewer.py</code>. Paste only the result starting with icw6. Generate a new session when Google access expires. Never paste your Google account token.</p></details></form>
 <section id="report" hidden>
 <nav id="metrics"></nav>
 <main><article><div class="line"><h2 id="title"></h2><select id="country" aria-label="Source country"></select></div>

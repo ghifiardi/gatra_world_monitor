@@ -59,6 +59,7 @@ def watch():
     except NotFound:
         pass
     try:
+        obj.cache_control="private, no-store"
         obj.upload_from_string(json.dumps(data),content_type='application/json',
                                if_generation_match=obj.generation or 0,timeout=6)
     except PreconditionFailed:

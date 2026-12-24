@@ -1,9 +1,15 @@
 # Cyber Watch v6
 
-The browser reads a restricted country summary directly from a GCP endpoint. Vercel serves only the UI and map outlines. Keep the endpoint unconfigured until the project, service and exact allowed origin have been approved. The client fails closed without a configured API. No demo data is embedded. The legacy v5 reader is independent.
+Open https://worldmonitor-gatra.vercel.app/watch-v6.html and sign in with a short-lived session. In an authorized Google Cloud Shell checkout, run `python3 scripts/watch-v6/viewer.py`. On macOS, `python3 scripts/watch-v6/viewer.py --copy` copies the session instead. Paste only the icw6. value. Treat it as a password and clear the clipboard. Do not paste an unrestricted access token. Sign-out removes the in-memory session. Google controls expiration and a copied session remains usable until it expires.
 
-The VM timer invokes the existing fixed aggregate query as icwread. The publisher validates the full schema and authenticates with its own 256-bit random hex token via a systemd credential. The service verifies the token digest before accepting a single latest snapshot. It rejects stale writes, raw fields and older windows. Use a dedicated uniform-access, public-access-prevented bucket without object versioning or soft delete. Limit the service account to the current object and set a lifecycle expiration for abandoned data. Only configure the bucket name and distinct SHA-256 token digests in the Cloud Run environment. Do not commit credentials.
+The helper exchanges existing Google credentials for a short-lived Cloud Storage token with a credential access boundary restricting reads to current.json. It does not grant new IAM permissions. The browser fetches the object directly from Google every minute. Vercel serves the map and application code only. No SSH connection or background Mac reader is used. The old v5 public URL now redirects to v6 and the old v5 production launcher is retired.
 
-Viewer access is a separate bearer token. Sign out or close the tab when finished. The browser polls every minute. Empty windows, expired data and unavailable endpoints have separate states. Shared source country counts do not identify a victim, tenant or threat actor.
+In Jakarta, the five-minute systemd publisher validates the existing OpenObserve summary and uses a VM identity token for Cloud Run IAM plus an independent publisher credential. The canonical IAM audience must match the service URL. The API validates the schema again and writes the private snapshot. Keep invoker IAM mandatory. Never add anonymous invokers. The optional service GET route requires IAM and a separate bearer secret. It is not the browser login.
 
-Run `node --test scripts/watch-v6/dashboard.test.mjs` and `python3 -B -m unittest discover -s scripts/watch-v6` from the repository root.
+Data is grouped by source country and cannot establish victim ownership. Check the latest event age. Empty windows, expired data and unavailable endpoints have separate states. The browser rejects snapshots older than 15 minutes. The bucket expires abandoned data after one day subject to lifecycle processing.
+
+Tests from the repository root
+
+    node --test scripts/watch-v6/dashboard.test.mjs
+    python3 -B -m unittest discover -s scripts/watch-v6
+    uv run --no-project --with-requirements scripts/watch-v6/service/requirements.txt python -B scripts/watch-v6/service_test.py
