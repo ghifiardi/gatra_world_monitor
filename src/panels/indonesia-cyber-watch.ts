@@ -110,7 +110,7 @@ export class IndonesiaCyberWatch {
       <section class="cd-card" aria-label="Identity observations">
         <div class="cd-card-header"><h2 class="cd-card-title">OpenCTI targets and identity observations</h2></div>
         <form class="cd-watch-form">
-          <label>Source <select data-source><option value="bigquery">Chronicle · BigQuery v2</option><option value="identity">Identity exporter</option></select></label>
+          <label>Source <select data-source><option value="bigquery">Chronicle + F5 · BigQuery v2</option><option value="identity">Identity exporter</option></select></label>
           <label>Analyst access token <input type="password" required maxlength="505" autocomplete="off"></label>
           <button class="cd-nav-btn" type="submit">Connect</button>
           <button class="cd-nav-btn" type="button" data-watch-disconnect hidden>Disconnect</button>
@@ -269,8 +269,8 @@ export class IndonesiaCyberWatch {
       this.identity = identity;
       if (identity.source === 'BigQuery') {
         this.identityStatus.textContent = [
-          identity.stale ? 'Stale SIEM feed. Live coverage unavailable.' : 'Chronicle · BigQuery v2',
-          identity.received ? 'Last received ' + time(identity.received) : 'No eligible events in 24h',
+          identity.stale ? 'Chronicle feed stale.' : 'Chronicle + F5 · BigQuery v2',
+          identity.received ? 'Last received ' + time(identity.received) : 'No eligible Chronicle events in 24h',
           identity.scoped + ' Indonesia-scoped events', 'Checked ' + updatedAt,
         ].join(' · ');
         return;

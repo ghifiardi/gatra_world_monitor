@@ -10,7 +10,9 @@ export interface Activity {
   disposition: string;
   evidence: { activity: string; detail: string; reference?: string }[];
 }
-type Feed = { local?: boolean; source?: 'BigQuery'; received?: string | null; total?: number; fresh?: number; latest?: string | null; scoped?: number; observations: Activity[]; stale: boolean; generatedAt: string };
+type Feed = {
+  waf?: { total: number; blocked: number; fresh: number; scoped: number; latest: string | null };
+  local?: boolean; source?: 'BigQuery'; received?: string | null; total?: number; fresh?: number; latest?: string | null; scoped?: number; observations: Activity[]; stale: boolean; generatedAt: string };
 
 export const observatory = `
   <section class="cd-card ai-watch">
@@ -123,11 +125,16 @@ export class AiObservatory {
     if (feed?.source === 'BigQuery') {
       this.panel.querySelector('.ai-state')!.textContent =
         (feed.local ? 'Mac reader · tenant_001 · ' : '') +
-        (feed.stale ? 'Stale SIEM feed · Live coverage unavailable' : 'Chronicle · Recent events received');
+        (feed.stale ? 'Chronicle · Stale SIEM feed' : 'Chronicle · Recent events received');
       for (const [label, value] of [
-        ['Received and observed · 15m', feed.fresh], ['Eligible events · 24h', feed.total],
+        ['Chronicle · 15m', feed.fresh], ['Chronicle · 24h', feed.total],
         ['Indonesia · 24h', feed.scoped], ['Last event · 24h', feed.latest ? date(feed.latest) : 'None'],
         ['Last receipt · 24h', feed.received ? date(feed.received) : 'None'],
+        ...(feed.waf ? [
+          ['F5 WAF · 15m', feed.waf.fresh], ['F5 WAF · 24h', feed.waf.total],
+          ['F5 blocked · 24h', feed.waf.blocked], ['F5 Indonesia · 24h', feed.waf.scoped],
+          ['Last F5 event · 24h', feed.waf.latest ? date(feed.waf.latest) : 'None'],
+        ] : []),
       ]) {
         const cell = document.createElement('div');
         const metric = document.createElement('strong');
@@ -174,7 +181,7 @@ export class AiObservatory {
       return;
     }
     if (feed.source === 'BigQuery' && !feed.scoped) {
-      findings.textContent = feed.stale ? 'Current coverage unavailable. Check SIEM ingestion.' :
+      findings.textContent = feed.stale ? (feed.source === 'BigQuery' ? 'Chronicle evidence unavailable. F5 counts are shown separately.' : 'Current coverage unavailable. Check SIEM ingestion.') :
         'No events with Indonesian affected-asset evidence in the last 24 hours.';
       return;
     }

@@ -2,15 +2,15 @@ import { productionWatchToken } from './_watch-federation.js';
 import { summarizeIdentityFeed } from './_indonesia-identity.js';
 
 const base = 'https://bigquery.googleapis.com/bigquery/v2/projects/';
-// Only consume normalized Chronicle events from the configured tenant.
+// Only consume normalized Chronicle and F5 events from the configured tenant.
 // Require both clocks so delayed replays cannot restore the live indicator.
 export const watchSql = `
 WITH expanded AS (
-  SELECT raw_event AS e, alarm_id AS alarmId, ingestion_time AS received,
+  SELECT LOWER(source) AS origin, raw_event AS e, alarm_id AS alarmId, ingestion_time AS received,
     COALESCE(event_ts, SAFE_CAST(JSON_VALUE(raw_event.timestamp) AS TIMESTAMP),
       SAFE_CAST(JSON_VALUE(raw_event.metadata.eventTimestamp) AS TIMESTAMP)) AS observed
   FROM \`gatra-prd-c335.gatra_database.siem_events_v2\`
-  WHERE tenant_id = @tenant AND LOWER(source) = 'chronicle'
+  WHERE tenant_id = @tenant AND LOWER(source) IN ('chronicle','f5_waf')
     AND ingestion_time BETWEEN TIMESTAMP_SUB(@asof, INTERVAL 24 HOUR) AND @asof
     AND JSON_TYPE(raw_event) = 'object'
     AND LOWER(COALESCE(JSON_VALUE(raw_event.synthetic),'false')) = 'false'
@@ -40,10 +40,17 @@ WITH expanded AS (
         AND LOWER(JSON_VALUE(e.commonEventName)) IN ('process created','process creation','process start','process execution','a new process has been created'),
         [STRUCT('edr_execution' AS type, 'ARTEX' AS tool, ref AS reference)], [])
     ) AS findings
-  FROM recent
+  FROM recent WHERE origin = 'chronicle'
+), waf AS (
+  SELECT alarmId, observed, received, in_id, LOWER(JSON_VALUE(e.request_status)) = 'blocked' AS blocked
+  FROM recent WHERE origin = 'f5_waf'
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY alarmId ORDER BY received ASC) = 1
 )
 SELECT TO_JSON_STRING(STRUCT(MAX(observed) AS latest, MAX(received) AS received, COUNT(*) AS total,
   COUNTIF(LEAST(received, observed) >= TIMESTAMP_SUB(@asof, INTERVAL 15 MINUTE)) AS fresh, COUNTIF(in_id) AS scoped,
+  (SELECT AS STRUCT COUNT(*) AS total, COUNTIF(blocked) AS blocked, COUNTIF(in_id) AS scoped,
+    COUNTIF(LEAST(received, observed) >= TIMESTAMP_SUB(@asof, INTERVAL 15 MINUTE)) AS fresh,
+    MAX(observed) AS latest FROM waf) AS waf,
   ARRAY_AGG(IF(in_id AND ref IS NOT NULL AND EXISTS(
     SELECT 1 FROM UNNEST(findings) f WHERE f.type='agent_invocation'
     OR (f.tool='ARTEX' AND f.type IN ('tool_audit','edr_execution','forensic_review'))),
@@ -58,6 +65,10 @@ export function watchSnapshot(result, now = Date.now()) {
   const received = Date.parse(result.received);
   if (![result.total, result.fresh].every(n => Number.isSafeInteger(n) && n >= 0) ||
       result.total < Math.max(result.scoped, result.fresh)) throw new Error('Invalid SIEM counts');
+  // Keep WAF data separate from analyst findings and Chronicle freshness.
+  const waf = result.waf;
+  if (waf && (![waf.total, waf.blocked, waf.fresh, waf.scoped].every(n => Number.isSafeInteger(n) && n >= 0 && n <= waf.total)
+    || (waf.total && !Number.isFinite(Date.parse(waf.latest))))) throw new Error('Invalid WAF result');
   const generatedAt = new Date(now).toISOString();
   const events = (result.matches ?? []).map(row => ({
     ...row, affectedCountry: 'ID', failedSignIns: 0, distinctAccounts: 0,
@@ -67,6 +78,10 @@ export function watchSnapshot(result, now = Date.now()) {
   const snapshot = summarizeIdentityFeed({ events, generatedAt }, now);
   return {
     ...snapshot, source: 'BigQuery',
+    waf: waf ? {
+      total: waf.total, blocked: waf.blocked, fresh: waf.fresh, scoped: waf.scoped,
+      latest: waf.total ? new Date(waf.latest).toISOString() : null,
+    } : undefined,
     latest: Number.isFinite(latest) ? new Date(latest).toISOString() : null,
     received: Number.isFinite(received) ? new Date(received).toISOString() : null,
     total: result.total, fresh: result.fresh,
