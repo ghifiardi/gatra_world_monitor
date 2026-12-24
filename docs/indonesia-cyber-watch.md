@@ -104,3 +104,19 @@ The five-minute snapshot includes eligible events observed and received in the l
 From the repository run `node scripts/watch-mac-reader.mjs` with Chrome installed, project dependencies installed and an active gcloud session authorized to query the table. The command opens a dedicated Chrome window on the production watch and uses local Google authorization. Close the window to stop. Add `--check` for a single headless check.
 
 While the watch tab is active it checks every five minutes. Each uncached read can incur BigQuery charges up to the configured 3.5 GB scan limit. No listener runs on localhost. The browser receives the filtered summary through a Playwright binding restricted to this page and URL. Google credentials stay in the local reader. Only run this against a trusted production deployment. The local reader leaves the ordinary server connection unchanged.
+
+### V5 private OpenObserve analyst view
+
+The production /watch-v5.html map uses synthetic data in ordinary browsers. The Mac launcher verifies the deployed HTML against this checkout before opening a private Chrome session with outbound requests intercepted. Local Python supplies only country aggregates from default/waf_asm. No BigQuery or MSSP API connection is involved. Set ICW_COMPOSE_DIR to the absolute remote OpenObserve Compose directory. Replace the SSH alias below with your authorized destination and options. Use only from an authorized analyst Mac with Python 3, an existing authenticated SSH alias for the collector and authorized noninteractive sudo access. The reader does not provision access.
+
+```sh
+node scripts/watch-v5/mac.mjs your-ssh-alias
+```
+
+Install repository dependencies and Chrome. Close the private tab to stop. The active tab reloads every minute and reads at most once every five minutes. For a standalone file instead, run `python3 -B scripts/watch-v5/read.py -- your-ssh-alias` and open ~/.icw-v5/watch.html locally. Insert --once before -- for a snapshot. Arguments after -- are SSH options and destination. The reader queries every five minutes until Ctrl-C. A visible report reloads each minute for up to fifteen minutes after receipt. Reopen after a longer interruption. A six-minute lag turns the status stale. Time is OpenObserve ingestion time, adjusted for elapsed time on the Mac. Check clock differences before comparing other sensors.
+
+Only aggregate counts by source country and timing leave the host. The private file persists after exit. Never publish it. No map tiles, scripts or telemetry are loaded externally. Unmapped sources remain in totals and the list. Markers represent approximate country centers, never event coordinates. The map uses the existing countries.geojson.
+
+Inspect the rules in the report before triage. The SQL correlates by support ID, assuming IDs are unique across devices within 15 minutes. Missing IDs are excluded. Partial or capped queries fail closed. A sweep is a heuristic for review. The user-agent list is selective and the ARTEX string is an unverified lead. Human behavior values need validation against the installed F5 profile. Missing positive flags cannot exclude manual attacks. Do not infer a tenant from this report.
+
+Run tests with `cd scripts/watch-v5 && python3 -B -m unittest`.
