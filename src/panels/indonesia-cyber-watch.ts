@@ -30,6 +30,7 @@ interface Observation extends Activity {
 
 interface IdentityFeed {
   source?: 'BigQuery';
+  local?: boolean;
   received?: string | null;
   total?: number;
   fresh?: number;
@@ -79,6 +80,9 @@ export class IndonesiaCyberWatch {
   private readonly intelligence: IndonesiaIntelligence;
   private advisories: Advisory[] = [];
   private identity: IdentityFeed | null = null;
+  private readonly localReader = (window as Window & {
+    readGatraWatchLocal?: () => Promise<IdentityFeed>;
+  }).readGatraWatchLocal;
   private source = 'bigquery';
   private credential = '';
   private advisoryRequest = false;
@@ -137,17 +141,30 @@ export class IndonesiaCyberWatch {
       root.querySelector<HTMLButtonElement>('[data-watch-refresh]')!.hidden = true;
       return;
     }
+    if (this.localReader) {
+      source.add(new Option('Mac reader · tenant_001', 'local', true, true), 0);
+      this.source = 'local';
+      input.required = false;
+      input.closest('label')!.hidden = true;
+      source.disabled = connect.disabled = true;
+      disconnect.hidden = false;
+      source.onchange = () => {
+        input.required = source.value !== 'local';
+        input.closest('label')!.hidden = !input.required;
+      };
+      void this.refreshIdentity();
+    }
     form.addEventListener('submit', event => {
       event.preventDefault();
       this.credential = input.value.trim();
       input.value = '';
-      if (!this.credential) return;
+      if (!this.credential && source.value !== 'local') return;
       this.source = source.value;
       source.disabled = true;
       input.disabled = true;
       connect.disabled = true;
       disconnect.hidden = false;
-      void this.intelligence.connect(this.credential);
+      if (this.source !== 'local') void this.intelligence.connect(this.credential);
       void this.refreshIdentity();
     });
     disconnect.addEventListener('click', () => {
@@ -155,6 +172,7 @@ export class IndonesiaCyberWatch {
       this.identityRequest?.abort();
       this.identityRequest = null;
       this.credential = '';
+      this.source = '';
       this.identity = null;
       this.observatory.update(null);
       this.renderIdentity();
@@ -163,7 +181,7 @@ export class IndonesiaCyberWatch {
       input.disabled = false;
       connect.disabled = false;
       disconnect.hidden = true;
-      input.focus();
+      if (input.required) input.focus();
     });
   }
 
@@ -171,7 +189,8 @@ export class IndonesiaCyberWatch {
     if (isDesktopRuntime()) return;
     if (force || Date.now() - this.lastAdvisoryCheck >= 300_000) {
       void this.intelligence.refresh();
-      if (this.credential) {
+      if (this.source === 'local') void this.refreshIdentity();
+      else if (this.credential) {
         void this.intelligence.connect(this.credential);
         if (this.source === 'bigquery') void this.refreshIdentity();
       }
@@ -220,7 +239,8 @@ export class IndonesiaCyberWatch {
     const timeout = setTimeout(() => controller.abort(), 55000);
     if (!this.identity) this.identityStatus.textContent = 'Loading identity observations…';
     try {
-      const response = await fetch(`${ENDPOINT}?feed=${this.source}`, {
+      const local = this.source === 'local' && this.localReader;
+      const response = local ? Response.json(await local()) : await fetch(`${ENDPOINT}?feed=${this.source}`, {
         headers: { Authorization: `Bearer ${this.credential}` },
         cache: 'no-store',
         redirect: 'error',
@@ -233,6 +253,10 @@ export class IndonesiaCyberWatch {
           this.credential = '';
           this.intelligence.disconnect();
         }
+        if (this.source === 'bigquery' && response.status === 502) {
+          this.identityStatus.textContent = 'Server BigQuery reader unavailable. On an authorized Mac, launch scripts/watch-mac-reader.mjs from the repository.';
+          return;
+        }
         this.identityStatus.textContent = response.status === 401
           ? 'Access denied. Disconnect and enter a valid analyst token.'
           : response.status === 503 ? 'Analyst access or selected source is not configured.' : 'Selected source unavailable.';
@@ -241,6 +265,7 @@ export class IndonesiaCyberWatch {
       const identity = await response.json() as IdentityFeed;
       if (this.identityRequest !== controller) return;
       const updatedAt = time(identity.generatedAt);
+      if (local) identity.local = true;
       this.identity = identity;
       if (identity.source === 'BigQuery') {
         this.identityStatus.textContent = [
@@ -254,7 +279,8 @@ export class IndonesiaCyberWatch {
     } catch {
       if (this.identityRequest !== controller) return;
       this.identity = null;
-      this.identityStatus.textContent = 'Identity feed unavailable.';
+      this.identityStatus.textContent = this.source === 'local'
+        ? 'Mac reader unavailable. Check gcloud sign-in and BigQuery access.' : 'Identity feed unavailable.';
     } finally {
       clearTimeout(timeout);
       if (this.identityRequest === controller) {

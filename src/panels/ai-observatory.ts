@@ -10,7 +10,7 @@ export interface Activity {
   disposition: string;
   evidence: { activity: string; detail: string; reference?: string }[];
 }
-type Feed = { source?: 'BigQuery'; received?: string | null; total?: number; fresh?: number; latest?: string | null; scoped?: number; observations: Activity[]; stale: boolean; generatedAt: string };
+type Feed = { local?: boolean; source?: 'BigQuery'; received?: string | null; total?: number; fresh?: number; latest?: string | null; scoped?: number; observations: Activity[]; stale: boolean; generatedAt: string };
 
 export const observatory = `
   <section class="cd-card ai-watch">
@@ -121,8 +121,9 @@ export class AiObservatory {
     health.replaceChildren();
     health.hidden = feed?.source !== 'BigQuery';
     if (feed?.source === 'BigQuery') {
-      this.panel.querySelector('.ai-state')!.textContent = feed.stale
-        ? 'Stale SIEM feed · Live coverage unavailable' : 'Chronicle · Recent events received';
+      this.panel.querySelector('.ai-state')!.textContent =
+        (feed.local ? 'Mac reader · tenant_001 · ' : '') +
+        (feed.stale ? 'Stale SIEM feed · Live coverage unavailable' : 'Chronicle · Recent events received');
       for (const [label, value] of [
         ['Received and observed · 15m', feed.fresh], ['Eligible events · 24h', feed.total],
         ['Indonesia · 24h', feed.scoped], ['Last event · 24h', feed.latest ? date(feed.latest) : 'None'],

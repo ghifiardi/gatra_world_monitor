@@ -98,3 +98,9 @@ The dashboard reads normalized events from the MSSP API. Configuring the dashboa
 Only pass verified affected asset data in `affectedCountry` or `impactedLocation.countryCode` (ID or IDN), `assetCity` or `impactedLocation.name`, and optional `sector`. Never infer the victim from attacker geography. The exporter must validate structured findings before submission. An exact ARTEX executable in a recognized process creation event supports suspected use. The dashboard returns up to 30 matches with opaque references and omits raw messages and user identities.
 
 The five-minute snapshot includes eligible events observed and received in the last 24 hours. At least one event must satisfy both clocks within 15 minutes for recent coverage. Synthetic, exercise, canary, and approved test records cannot establish freshness. The Indonesia count is separate from overall delivery. Each Jakarta query has a 3.5 GB billing limit and warm instances reuse results for five minutes. Query errors indicate unavailable coverage.
+
+### Mac reader for tenant_001
+
+From the repository run `node scripts/watch-mac-reader.mjs` with Chrome installed, project dependencies installed and an active gcloud session authorized to query the table. The command opens a dedicated Chrome window on the production watch and uses local Google authorization. Close the window to stop. Add `--check` for a single headless check.
+
+While the watch tab is active it checks every five minutes. Each uncached read can incur BigQuery charges up to the configured 3.5 GB scan limit. No listener runs on localhost. The browser receives the filtered summary through a Playwright binding restricted to this page and URL. Google credentials stay in the local reader. Only run this against a trusted production deployment. The local reader leaves the ordinary server connection unchanged.
