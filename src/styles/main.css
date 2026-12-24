@@ -443,7 +443,8 @@
   font-family: 'DM Sans', system-ui, sans-serif;
 }
 [data-variant="cyber"] .cyber-sidebar .soc-chat-hdr-live {
-  color: #22d3ee;
+  color: #f59e0b;
+  background: rgba(245, 158, 11, 0.12);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.5px;
@@ -492,10 +493,9 @@
 }
 [data-variant="cyber"] .soc-chat-hdr-title { color: #38bdf8; }
 [data-variant="cyber"] .soc-chat-hdr-live {
-  color: #22d3ee;
-  background: rgba(34, 211, 238, 0.12);
+  color: #f59e0b;
+  background: rgba(245, 158, 11, 0.12);
 }
-[data-variant="cyber"] .soc-chat-hdr-live::before { background: #22d3ee; }
 [data-variant="cyber"] .soc-chat-msgs { scrollbar-color: #1a3050 transparent; }
 [data-variant="cyber"] .soc-chat-input-area {
   background: #080c12;
