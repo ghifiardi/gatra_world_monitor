@@ -34,6 +34,13 @@ test('rejects unrelated external origins', () => {
   assert.equal(cors['Access-Control-Allow-Origin'], 'https://worldmonitor.app');
 });
 
+test('rejects the removed elie vercel origin', () => {
+  const req = makeRequest('https://worldmonitor-x1-elie-anyone.vercel.app');
+  assert.equal(isDisallowedOrigin(req), true);
+  const cors = getCorsHeaders(req);
+  assert.equal(cors['Access-Control-Allow-Origin'], 'https://worldmonitor.app');
+});
+
 test('requests without origin remain allowed', () => {
   const req = makeRequest(null);
   assert.equal(isDisallowedOrigin(req), false);
